@@ -18,7 +18,8 @@
   --color-hairline-strong: #3a4550;
   --color-ink-muted: #a9a59c;
   --color-ok: #5f9a70;
-  --color-danger: #d0564b;
+  --color-danger: #e06b5f;
+  --color-ink-subtle: #8593a0;
 
   --spacing: 4px;
   --text-xs: 11px;
@@ -129,7 +130,7 @@
   }
 
   ::placeholder {
-    color: var(--color-sev-low);
+    color: var(--color-ink-subtle);
   }
 
   progress {

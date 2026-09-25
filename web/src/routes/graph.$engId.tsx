@@ -75,7 +75,7 @@ export function GraphPage() {
       {isError ? <ErrorAlert error={asApiError(error)} /> : null}
       <Panel label="Attack graph" bodyClassName="flex flex-col gap-5 py-4">
         <div>
-          <p className="mono mb-2 text-sev-low">Nodes</p>
+          <p className="mono mb-2 text-ink-subtle">Nodes</p>
           {/* role kept explicit: list-style: none drops it in Safari/VO */}
           <ul
             role="list"
@@ -93,7 +93,7 @@ export function GraphPage() {
           </ul>
         </div>
         <div>
-          <p className="mono mb-2 text-sev-low">Chain hops</p>
+          <p className="mono mb-2 text-ink-subtle">Chain hops</p>
           {graph.hops.length === 0 ? (
             <Empty>
               No chain hops yet. A hunt records one when it reaches a finding
@@ -110,7 +110,7 @@ export function GraphPage() {
                 >
                   {labels.get(hop.from_id) ?? hop.from_id}
                 </Link>
-                <span className="text-sev-low"> {hop.kind} → </span>
+                <span className="text-ink-subtle"> {hop.kind} → </span>
                 <Link
                   to="/findings/$findingId"
                   params={{ findingId: hop.to_id }}

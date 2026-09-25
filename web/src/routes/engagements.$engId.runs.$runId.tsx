@@ -136,7 +136,7 @@ export function RunPage() {
 
       <div className="mb-4 grid grid-cols-3 divide-x divide-hairline rounded-sm border border-hairline bg-surface">
         <div className="px-4 py-3">
-          <p className="mono mb-1.5 text-sev-low">Status</p>
+          <p className="mono mb-1.5 text-ink-subtle">Status</p>
           <p
             role="status"
             data-live={status === "running" ? "true" : undefined}
@@ -153,7 +153,7 @@ export function RunPage() {
           </p>
         </div>
         <div className="px-4 py-3">
-          <p className="mono mb-1.5 text-sev-low">Budget</p>
+          <p className="mono mb-1.5 text-ink-subtle">Budget</p>
           <div className="flex items-center gap-3">
             <progress
               aria-label="Budget"
@@ -163,13 +163,13 @@ export function RunPage() {
             <span className="mono tabular-nums">
               {spent.toFixed(2)} USD spent
               {limit === null ? null : (
-                <span className="text-sev-low"> / {limit.toFixed(2)}</span>
+                <span className="text-ink-subtle"> / {limit.toFixed(2)}</span>
               )}
             </span>
           </div>
         </div>
         <div className="px-4 py-3">
-          <p className="mono mb-1.5 text-sev-low">Tool spans</p>
+          <p className="mono mb-1.5 text-ink-subtle">Tool spans</p>
           <p className="m-0 text-lg font-semibold tabular-nums">
             {spans.length}
           </p>
@@ -207,7 +207,7 @@ export function RunPage() {
                   className="grid grid-cols-[max-content_6rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2"
                 >
                   <time
-                    className="mono whitespace-nowrap text-sev-low"
+                    className="mono whitespace-nowrap text-ink-subtle"
                     dateTime={span.t ?? undefined}
                   >
                     {span.t ?? ""}
@@ -240,7 +240,7 @@ export function RunPage() {
                     className="flex items-center justify-between font-medium"
                   >
                     {entry.agent}
-                    <span className="mono font-normal text-sev-low">
+                    <span className="mono font-normal text-ink-subtle">
                       ×{entry.count}
                     </span>
                   </li>

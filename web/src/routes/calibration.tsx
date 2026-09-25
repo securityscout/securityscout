@@ -5,7 +5,7 @@ import { PageHeader } from '../ui';
 import { rootRoute } from './__root';
 
 const METRIC_LABEL =
-  'mono m-0 border-l border-hairline px-4 pt-3 text-sev-low first-of-type:border-l-0';
+  'mono m-0 border-l border-hairline px-4 pt-3 text-ink-subtle first-of-type:border-l-0';
 
 const METRIC_VALUE =
   'm-0 border-l border-hairline px-4 pt-1 pb-3 text-xl font-semibold tabular-nums first-of-type:border-l-0';

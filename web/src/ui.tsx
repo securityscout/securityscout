@@ -28,7 +28,7 @@ export function PageHeader({
     <div className='page-header mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-4'>
       <div className='min-w-0'>
         {eyebrow ? (
-          <p className='mono mb-1.5 text-sev-low'>{eyebrow}</p>
+          <p className='mono mb-1.5 text-ink-subtle'>{eyebrow}</p>
         ) : null}
         <h1 className='page-title'>{title}</h1>
         {meta ? <p className='mt-1.5 text-ink-muted'>{meta}</p> : null}
@@ -139,10 +139,10 @@ const TONES = {
   signal: { text: 'text-signal', dot: 'bg-signal' },
   ok: { text: 'text-ok', dot: 'bg-ok' },
   danger: { text: 'text-danger', dot: 'bg-danger' },
-  critical: { text: 'text-sev-critical', dot: 'bg-sev-critical' },
-  high: { text: 'text-sev-high', dot: 'bg-sev-high' },
-  medium: { text: 'text-sev-medium', dot: 'bg-sev-medium' },
-  low: { text: 'text-sev-low', dot: 'bg-sev-low' },
+  critical: { text: 'text-ink', dot: 'bg-sev-critical' },
+  high: { text: 'text-ink', dot: 'bg-sev-high' },
+  medium: { text: 'text-ink', dot: 'bg-sev-medium' },
+  low: { text: 'text-ink', dot: 'bg-sev-low' },
 } as const;
 
 type Tone = keyof typeof TONES;

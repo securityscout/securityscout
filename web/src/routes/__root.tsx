@@ -172,7 +172,7 @@ export function Shell() {
         <div className='flex flex-col gap-5 overflow-y-auto px-2 py-4'>
           {NAV_GROUPS.map((group) => (
             <div key={group} className='flex flex-col gap-px'>
-              <p className='mono mb-1.5 px-2.5 text-sev-low'>{group}</p>
+              <p className='mono mb-1.5 px-2.5 text-ink-subtle'>{group}</p>
               {NAV.filter((item) => item.group === group).map((item) => (
                 <Link
                   key={item.label}
@@ -193,13 +193,13 @@ export function Shell() {
           <button
             ref={triggerRef}
             type='button'
-            className='chrome-search flex h-8 cursor-pointer items-center gap-2 rounded-sm border border-hairline bg-inset px-2.5 font-normal text-sev-low transition-colors hover:border-hairline-strong'
+            className='chrome-search flex h-8 cursor-pointer items-center gap-2 rounded-sm border border-hairline bg-inset px-2.5 font-normal text-ink-subtle transition-colors hover:border-hairline-strong'
             aria-label='Command palette'
             onClick={openPalette}
           >
             {icons.search}
             <span className='flex-1'>Jump to…</span>
-            <kbd className='rounded-xs border border-hairline px-1 text-sev-low'>
+            <kbd className='rounded-xs border border-hairline px-1 text-ink-subtle'>
               ⌘K
             </kbd>
           </button>
@@ -244,7 +244,7 @@ export function Shell() {
             aria-modal='true'
             className='fixed inset-x-0 top-[14vh] z-30 mx-auto w-[min(36rem,calc(100vw-2rem))] overflow-hidden rounded-sm border border-hairline-strong bg-surface shadow-[0_16px_48px_-12px_rgb(0_0_0/0.6)]'
           >
-            <div className='flex items-center gap-2 border-b border-hairline px-3 text-sev-low'>
+            <div className='flex items-center gap-2 border-b border-hairline px-3 text-ink-subtle'>
               {icons.search}
               <input
                 aria-label='Search destinations'
@@ -263,9 +263,9 @@ export function Shell() {
                   onClick={closePalette}
                   className='flex h-9 items-center gap-2.5 rounded-sm px-2.5 text-ink no-underline hover:bg-raised focus-visible:bg-raised'
                 >
-                  <span className='text-sev-low'>{icons[item.icon]}</span>
+                  <span className='text-ink-subtle'>{icons[item.icon]}</span>
                   <span className='flex-1'>{item.label}</span>
-                  <span aria-hidden='true' className='mono text-sev-low'>
+                  <span aria-hidden='true' className='mono text-ink-subtle'>
                     {item.group}
                   </span>
                 </Link>
@@ -276,7 +276,7 @@ export function Shell() {
                 </p>
               ) : null}
             </div>
-            <p className='mono m-0 flex gap-4 border-t border-hairline px-3 py-2 text-sev-low'>
+            <p className='mono m-0 flex gap-4 border-t border-hairline px-3 py-2 text-ink-subtle'>
               <span>Tab to move</span>
               <span>Esc to close</span>
             </p>

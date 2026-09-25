@@ -152,7 +152,7 @@ export function EngagementsPage() {
               </label>
             )}
           </form.Field>
-          <span aria-hidden="true" className="mono pb-1.5 text-sev-low">
+          <span aria-hidden="true" className="mono pb-1.5 text-ink-subtle">
             or
           </span>
           <form.Field name="repoUrl">

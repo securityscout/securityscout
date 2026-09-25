@@ -7,7 +7,13 @@ import {
   useReactTable,
   type Row as TableRow,
 } from "@tanstack/react-table";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import { apiRequest } from "../api";
 import { findingById, findingsForEngagement } from "../fixtures";
@@ -73,7 +79,7 @@ const CELL_CLASS: Record<string, string> = {
   id: "mono",
   vuln_class: "mono",
   location: "mono text-ink-muted",
-  rule_id: "mono text-sev-low",
+  rule_id: "mono text-ink-subtle",
 };
 
 type RuleGroup = { ruleId: string; rows: TableRow<Row>[] };
@@ -206,8 +212,8 @@ export function EngagementPage() {
                       colSpan={columns.length}
                       className="h-7! border-t border-hairline bg-page! text-signal!"
                     >
-                      {group.ruleId}
-                      <span className="ml-2 text-sev-low">
+                      {group.ruleId}{" "}
+                      <span className="ml-1.5 text-ink-subtle">
                         {group.rows.length}
                       </span>
                     </th>
@@ -225,9 +231,9 @@ export function EngagementPage() {
                           className={CELL_CLASS[cell.column.id]}
                           style={
                             cell.column.id === "severity"
-                              ? {
-                                  color: `var(${severityVar(row.original.severity)})`,
-                                }
+                              ? ({
+                                  "--sev": `var(${severityVar(row.original.severity)})`,
+                                } as CSSProperties)
                               : undefined
                           }
                         >
@@ -243,7 +249,7 @@ export function EngagementPage() {
                             <span className="inline-flex items-center gap-1.5 font-medium">
                               <span
                                 aria-hidden="true"
-                                className="size-1.5 rounded-full bg-current"
+                                className="size-1.5 rounded-full bg-(--sev)"
                               />
                               {row.original.severity}
                             </span>
@@ -270,22 +276,22 @@ export function EngagementPage() {
           {selected ? (
             <>
               <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5">
-                <dt className="text-sev-low">Location</dt>
+                <dt className="text-ink-subtle">Location</dt>
                 <dd className="mono m-0 break-all">
                   {selected.file}:{selected.line}
                 </dd>
-                <dt className="text-sev-low">Status</dt>
+                <dt className="text-ink-subtle">Status</dt>
                 <dd className="m-0">
                   <Badge tone={statusTone(selected.status)}>
                     {selected.status}
                   </Badge>
                 </dd>
-                <dt className="text-sev-low">Class</dt>
+                <dt className="text-ink-subtle">Class</dt>
                 <dd className="mono m-0">{selected.vuln_class}</dd>
-                <dt className="text-sev-low">Rule</dt>
+                <dt className="text-ink-subtle">Rule</dt>
                 <dd className="mono m-0 break-all">{selected.rule_id}</dd>
               </dl>
-              <p className="mono mt-4 mb-0 border-t border-hairline pt-3 text-sev-low">
+              <p className="mono mt-4 mb-0 border-t border-hairline pt-3 text-ink-subtle">
                 j / k to move · Enter to open
               </p>
             </>

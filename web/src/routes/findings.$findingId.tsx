@@ -159,7 +159,7 @@ export function FindingPage() {
         className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-4"
       >
         <div className="min-w-0">
-          <p className="mono mb-1.5 text-sev-low">
+          <p className="mono mb-1.5 text-ink-subtle">
             Case file · {finding.run_id}
           </p>
           <h1 className="page-title">Finding {finding.id}</h1>
@@ -167,13 +167,13 @@ export function FindingPage() {
             <Badge tone={severityTone(finding.severity)}>{finding.severity}</Badge>
             <Badge>{finding.vuln_class}</Badge>
             <Badge tone={statusTone(status)}>{status}</Badge>
-            <span className="mono text-sev-low">{finding.sha}</span>
+            <span className="mono text-ink-subtle">{finding.sha}</span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <kbd
             aria-hidden="true"
-            className="rounded-xs border border-hairline px-1 text-sev-low"
+            className="rounded-xs border border-hairline px-1 text-ink-subtle"
           >
             r
           </kbd>
@@ -201,13 +201,13 @@ export function FindingPage() {
       <div className="case-file grid grid-cols-2 gap-4">
         <Panel label="Source" title="Source">
           <dl className={DL}>
-            <dt className="text-sev-low">Location</dt>
+            <dt className="text-ink-subtle">Location</dt>
             <dd className="mono m-0 break-all">
               {finding.file}:{finding.line}
             </dd>
-            <dt className="text-sev-low">Rule</dt>
+            <dt className="text-ink-subtle">Rule</dt>
             <dd className="mono m-0">{finding.rule_id}</dd>
-            <dt className="text-sev-low">Repository</dt>
+            <dt className="text-ink-subtle">Repository</dt>
             <dd className="mono m-0 break-all text-ink-muted">
               {finding.repo_url}
             </dd>
@@ -215,11 +215,11 @@ export function FindingPage() {
         </Panel>
         <Panel label="Proof" title="Proof">
           <dl className={DL}>
-            <dt className="text-sev-low">Kind</dt>
+            <dt className="text-ink-subtle">Kind</dt>
             <dd className="m-0">{finding.proof.kind}</dd>
-            <dt className="text-sev-low">Artifact</dt>
+            <dt className="text-ink-subtle">Artifact</dt>
             <dd className="mono m-0 break-all">{finding.proof.artifact_uri}</dd>
-            <dt className="text-sev-low">Replay</dt>
+            <dt className="text-ink-subtle">Replay</dt>
             <dd className="m-0">
               <code className="block rounded-sm border border-hairline bg-inset px-2 py-1.5">
                 {finding.proof.replay.command}
@@ -238,7 +238,7 @@ export function FindingPage() {
                   className="mono flex items-center gap-2"
                 >
                   <ChainEnd findingId={findingId} endId={hop.from_id} />
-                  <span className="text-sev-low"> {hop.kind} → </span>
+                  <span className="text-ink-subtle"> {hop.kind} → </span>
                   <ChainEnd findingId={findingId} endId={hop.to_id} />
                 </li>
               ))}

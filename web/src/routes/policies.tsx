@@ -65,7 +65,7 @@ function SettingRow({
         <label htmlFor={id} className="font-medium">
           {label}
         </label>
-        <p id={helpId} className="mt-0.5 mb-0 text-sm text-sev-low">
+        <p id={helpId} className="mt-0.5 mb-0 text-sm text-ink-subtle">
           {help}
         </p>
       </div>

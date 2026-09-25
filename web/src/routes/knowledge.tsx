@@ -340,7 +340,7 @@ export function KnowledgePage() {
                 >
                   {source.title}
                 </Link>
-                <span className='mono mt-1 flex items-center gap-2 text-sev-low'>
+                <span className='mono mt-1 flex items-center gap-2 text-ink-subtle'>
                   <span className='rounded-xs border border-hairline px-1'>
                     {source.kind}
                   </span>{' '}
@@ -361,7 +361,7 @@ export function KnowledgePage() {
               <h2 className='mono m-0 font-medium text-signal'>
                 {opened.citation}
               </h2>
-              <p className='mono mt-1 mb-4 break-all text-sev-low'>
+              <p className='mono mt-1 mb-4 break-all text-ink-subtle'>
                 {opened.kind === 'jira' ||
                 opened.kind === 'github_issue' ||
                 opened.kind === 'github_advisory'

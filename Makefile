@@ -58,6 +58,8 @@ help:
 	@echo "  test                 — run pytest + web tests + web production build"
 	@echo "  test-py              — run pytest suite"
 	@echo "  test-web             — run web Vitest + typecheck + Vite build"
+	@echo "  test-e2e             — Playwright on system Chrome against an in-browser fake API"
+	@echo "  test-e2e-live        — Playwright smoke against a real API on a throwaway database"
 	@echo "  build                — web production build (typecheck + Vite)"
 	@echo "  skill                — (re)install ~/.cursor/skills/sast-triage/SKILL.md"
 	@echo "  check-agent-config   — drift guards for .claude/ rules and skills (no-op without .claude/)"
@@ -158,7 +160,7 @@ serve:
 	fi
 	@TRIAGE_API_HOST="$(HOST)" TRIAGE_API_PORT="$(PORT)" "$(VENV_PY)" -m api
 
-.PHONY: test test-py test-web build
+.PHONY: test test-py test-web test-e2e test-e2e-live build
 test: test-py test-web
 
 test-py:
@@ -173,6 +175,22 @@ test-web:
 	fi
 	@npm --prefix web test
 	@npm --prefix web run build
+
+# Not part of `test`: needs Google Chrome installed (channel: 'chrome').
+test-e2e:
+	@if [ ! -x web/node_modules/.bin/playwright ]; then \
+	  echo "ERROR: web deps missing. Run: npm --prefix web install"; exit 1; \
+	fi
+	@npm --prefix web run e2e
+
+test-e2e-live:
+	@if [ ! -x "$(VENV_PY)" ]; then \
+	  echo "ERROR: venv not found at $(VENV_DIR). Run 'make bootstrap' first."; exit 1; \
+	fi
+	@if [ ! -x web/node_modules/.bin/playwright ]; then \
+	  echo "ERROR: web deps missing. Run: npm --prefix web install"; exit 1; \
+	fi
+	@E2E_API_PY="$(abspath $(VENV_PY))" npm --prefix web run e2e
 
 build:
 	@if [ ! -x web/node_modules/.bin/vite ]; then \
