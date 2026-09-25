@@ -69,7 +69,7 @@ help:
 	@echo "  recon                 — cache recon for REPO + SHA + WORKDIR"
 	@echo "  triage                — two-pass worker for FINDING_ID"
 	@echo "  verify-verdicts       — harness replay for FINDING_ID"
-	@echo "  calibrate             — run the calibration suite, print pass_k JSON"
+	@echo "  calibrate             — run the calibration suite, print pass_k JSON (SUITE_ID= to name the run)"
 	@echo "  report                — not yet implemented"
 
 # ---------------------------------------------------------------------------
@@ -303,4 +303,4 @@ calibrate:
 	@if [ ! -x "$(VENV_PY)" ]; then \
 	  echo "ERROR: venv not found at $(VENV_DIR). Run 'make bootstrap' first."; exit 1; \
 	fi
-	@"$(VENV_PY)" -m triage.calibrate --db "$(TRIAGE_DB)" --suite-id baseline
+	@"$(VENV_PY)" -m triage.calibrate --db "$(TRIAGE_DB)" $(if $(SUITE_ID),--suite-id "$(call shquote,$(SUITE_ID))")

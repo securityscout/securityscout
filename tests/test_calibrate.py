@@ -102,6 +102,25 @@ def test_default_classify_reads_the_consolidated_verdict(db_path: Path) -> None:
     assert row["ok"] == 1
 
 
+def test_default_classify_does_not_auto_pass_an_untriaged_seed(db_path: Path) -> None:
+    """A freshly inserted seed has no verdict yet — that must not read as ok=1.
+
+    `run_suite` inserts any seed missing from `findings` and classifies it in
+    the same pass, before any worker has written a verdict. Falling back to
+    the seed's own `expected` label there would make every cold-DB
+    `run_suite()` report a trivial 100% pass with nothing actually verified.
+    """
+    result = calibrate.run_suite(db_path=db_path, suite_id="s1")
+
+    assert result["ok"] == 0
+    with db.session(db_path) as conn:
+        rows = conn.execute(
+            "SELECT actual, ok FROM calibration_runs WHERE suite_id = 's1'"
+        ).fetchall()
+    assert all(r["ok"] == 0 for r in rows)
+    assert all(r["actual"] == "pending" for r in rows)
+
+
 def test_default_classify_flags_a_mismatched_consolidated_verdict(db_path: Path) -> None:
     """A real worker run that disagrees with the seed label must not read as ok=1.
 
@@ -125,3 +144,21 @@ def test_default_classify_flags_a_mismatched_consolidated_verdict(db_path: Path)
     assert row["actual"] == "false_positive"
     assert row["ok"] == 0
     assert result["pass_k"] == 0
+
+
+def test_cli_runs_without_suite_id_count_as_separate_suites(
+    db_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A fixed default id would fold every run into one suite, capping pass_k at 1."""
+    with db.session(db_path) as conn:
+        for seed in seeds.load_known():
+            seeds.insert_seed(conn, seed)
+    for seed in seeds.load_known():
+        _write_consolidated_verdict(db_path, seed.finding_id, seed.expected)
+
+    calibrate.main(["--db", str(db_path)])
+    calibrate.main(["--db", str(db_path)])
+
+    first, second = (json.loads(line) for line in capsys.readouterr().out.splitlines())
+    assert first["suite_id"] != second["suite_id"]
+    assert second["pass_k"] == 2

@@ -1,9 +1,10 @@
 """Calibration suite runner.
 
 Runs the known-tp / known-fp seeds through `run_suite`, comparing each
-seed's stored verdict (or the seed's own `expected` label, offline) to
-what calibration expects, and tracks a `pass_k` streak of consecutive
-all-ok suites in the `calibration_runs` table.
+seed's stored consolidated verdict to what calibration expects (a seed
+with no verdict yet reads as "pending", never as an automatic pass),
+and tracks a `pass_k` streak of consecutive all-ok suites in the
+`calibration_runs` table.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -29,7 +31,7 @@ def _default_classify(conn: Any) -> Classify:
         verdict = _consolidated_of(verdict_json).get("verdict")
         if verdict:
             return str(verdict)
-        return seed.expected
+        return "pending"
 
     return classify
 
@@ -104,7 +106,10 @@ def run_suite(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the calibration suite.")
     parser.add_argument("--db", default=os.environ.get("TRIAGE_DB", "triage.db"))
-    parser.add_argument("--suite-id", default="baseline")
+    parser.add_argument(
+        "--suite-id",
+        default=f"baseline-{datetime.now(timezone.utc).isoformat(timespec='microseconds')}",
+    )
     args = parser.parse_args(argv)
     result = run_suite(db_path=args.db, suite_id=args.suite_id)
     print(json.dumps(result))
