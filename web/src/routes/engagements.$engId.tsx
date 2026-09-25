@@ -9,8 +9,19 @@ import {
 } from "@tanstack/react-table";
 import { Fragment, useEffect, useMemo, useState } from "react";
 
-import { ApiError, apiRequest } from "../api";
+import { apiRequest } from "../api";
 import { findingById, findingsForEngagement } from "../fixtures";
+import {
+  asApiError,
+  Badge,
+  Empty,
+  ErrorAlert,
+  PageHeader,
+  Panel,
+  plural,
+  severityVar,
+  statusTone,
+} from "../ui";
 import { rootRoute } from "./__root";
 
 type KernelFinding = {
@@ -26,10 +37,6 @@ type KernelFinding = {
 };
 
 type Row = KernelFinding & { severity: string; vuln_class: string };
-
-function asApiError(err: unknown): ApiError {
-  return err instanceof ApiError ? err : new ApiError(0, "unavailable", "");
-}
 
 function toRow(kernel: KernelFinding): Row {
   const fixture = findingById(kernel.id);
@@ -62,15 +69,12 @@ const columns = [
   columnHelper.accessor("rule_id", { header: "Rule" }),
 ];
 
-const SEVERITY_TOKENS: Record<string, string> = {
-  critical: "--color-sev-critical",
-  high: "--color-sev-high",
-  medium: "--color-sev-medium",
+const CELL_CLASS: Record<string, string> = {
+  id: "mono",
+  vuln_class: "mono",
+  location: "mono text-ink-muted",
+  rule_id: "mono text-sev-low",
 };
-
-function severityToken(severity: string): string {
-  return SEVERITY_TOKENS[severity.toLowerCase()] ?? "--color-sev-low";
-}
 
 type RuleGroup = { ruleId: string; rows: TableRow<Row>[] };
 
@@ -164,88 +168,131 @@ export function EngagementPage() {
 
   return (
     <>
-      {isError ? (
-        <p role="alert">
-          {asApiError(error).error} {asApiError(error).detail}
-        </p>
-      ) : null}
-      <h1 className="page-title">Findings</h1>
-      <label className="group-toggle">
-        <input type="checkbox" checked disabled />
-        Group by rule
-      </label>
-      <div className="findings-pane">
-        <table>
-          <thead>
-            {table.getHeaderGroups().map((group) => (
-              <tr key={group.id}>
-                {group.headers.map((header) => (
-                  <th key={header.id}>
-                    {flexRender(
-                      header.column.columnDef.header,
-                      header.getContext(),
-                    )}
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {groups.map((group) => (
-              <Fragment key={group.ruleId}>
-                <tr className="group-head">
-                  <th scope="colgroup" colSpan={columns.length}>
-                    {group.ruleId}
-                  </th>
+      {isError ? <ErrorAlert error={asApiError(error)} /> : null}
+      <PageHeader
+        eyebrow={`Engagement ${engId}`}
+        title="Findings"
+        meta={`${plural(rows.length, "finding")} across ${plural(groups.length, "rule")}`}
+        actions={
+          <label className="flex h-7 cursor-default items-center gap-2 rounded-sm border border-hairline bg-surface px-2.5 text-sm text-ink-muted">
+            <input type="checkbox" checked disabled />
+            Group by rule
+          </label>
+        }
+      />
+      <div className="grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-4">
+        <div className="overflow-hidden rounded-sm border border-hairline bg-surface">
+          <table className="data-table">
+            <thead>
+              {table.getHeaderGroups().map((group) => (
+                <tr key={group.id}>
+                  {group.headers.map((header) => (
+                    <th key={header.id}>
+                      {flexRender(
+                        header.column.columnDef.header,
+                        header.getContext(),
+                      )}
+                    </th>
+                  ))}
                 </tr>
-                {group.rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    aria-selected={row.original.id === selectedId}
-                    onClick={() => setSelectedId(row.original.id)}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <td
-                        key={cell.id}
-                        style={
-                          cell.column.id === "severity"
-                            ? {
-                                color: `var(${severityToken(row.original.severity)})`,
-                              }
-                            : undefined
-                        }
-                      >
-                        {cell.column.id === "id" ? (
-                          <Link
-                            to="/findings/$findingId"
-                            params={{ findingId: row.original.id }}
-                          >
-                            {row.original.id}
-                          </Link>
-                        ) : (
-                          flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext(),
-                          )
-                        )}
-                      </td>
-                    ))}
+              ))}
+            </thead>
+            <tbody>
+              {groups.map((group) => (
+                <Fragment key={group.ruleId}>
+                  <tr>
+                    <th
+                      scope="colgroup"
+                      colSpan={columns.length}
+                      className="h-7! border-t border-hairline bg-page! text-signal!"
+                    >
+                      {group.ruleId}
+                      <span className="ml-2 text-sev-low">
+                        {group.rows.length}
+                      </span>
+                    </th>
                   </tr>
-                ))}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-        <section className="detail-pane" aria-label="Detail">
+                  {group.rows.map((row) => (
+                    <tr
+                      key={row.id}
+                      aria-selected={row.original.id === selectedId}
+                      onClick={() => setSelectedId(row.original.id)}
+                      className="cursor-default"
+                    >
+                      {row.getVisibleCells().map((cell) => (
+                        <td
+                          key={cell.id}
+                          className={CELL_CLASS[cell.column.id]}
+                          style={
+                            cell.column.id === "severity"
+                              ? {
+                                  color: `var(${severityVar(row.original.severity)})`,
+                                }
+                              : undefined
+                          }
+                        >
+                          {cell.column.id === "id" ? (
+                            <Link
+                              to="/findings/$findingId"
+                              params={{ findingId: row.original.id }}
+                              className="text-signal no-underline hover:underline"
+                            >
+                              {row.original.id}
+                            </Link>
+                          ) : cell.column.id === "severity" ? (
+                            <span className="inline-flex items-center gap-1.5 font-medium">
+                              <span
+                                aria-hidden="true"
+                                className="size-1.5 rounded-full bg-current"
+                              />
+                              {row.original.severity}
+                            </span>
+                          ) : cell.column.id === "status" ? (
+                            <Badge tone={statusTone(row.original.status)}>
+                              {row.original.status}
+                            </Badge>
+                          ) : (
+                            flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext(),
+                            )
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Panel label="Detail" title="Detail" className="sticky top-16">
           {selected ? (
             <>
-              <p className="mono">
-                {selected.file}:{selected.line}
+              <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5">
+                <dt className="text-sev-low">Location</dt>
+                <dd className="mono m-0 break-all">
+                  {selected.file}:{selected.line}
+                </dd>
+                <dt className="text-sev-low">Status</dt>
+                <dd className="m-0">
+                  <Badge tone={statusTone(selected.status)}>
+                    {selected.status}
+                  </Badge>
+                </dd>
+                <dt className="text-sev-low">Class</dt>
+                <dd className="mono m-0">{selected.vuln_class}</dd>
+                <dt className="text-sev-low">Rule</dt>
+                <dd className="mono m-0 break-all">{selected.rule_id}</dd>
+              </dl>
+              <p className="mono mt-4 mb-0 border-t border-hairline pt-3 text-sev-low">
+                j / k to move · Enter to open
               </p>
-              <p>{selected.status}</p>
             </>
-          ) : null}
-        </section>
+          ) : (
+            <Empty>No finding selected.</Empty>
+          )}
+        </Panel>
       </div>
     </>
   );

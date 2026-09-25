@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
-import { ApiError, apiRequest } from "../api";
+import { apiRequest } from "../api";
+import { asApiError, Button, ErrorAlert, PageHeader } from "../ui";
 import { rootRoute } from "./__root";
 
 const BLAST_RADII = ["safe", "intrusive", "destructive"] as const;
@@ -25,13 +26,6 @@ const JSON_FIELDS = [
   { key: "models", label: "Models" },
 ] as const;
 
-function asAlert(err: unknown): Alert {
-  if (err instanceof ApiError) {
-    return { error: err.error, detail: err.detail };
-  }
-  return { error: "unavailable", detail: "" };
-}
-
 function pretty(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
@@ -47,6 +41,37 @@ function parseObject(source: string): Record<string, unknown> | null {
     return null;
   }
   return parsed as Record<string, unknown>;
+}
+
+const FIELDSET = "m-0 min-w-0 rounded-sm border border-hairline bg-surface p-0";
+
+const LEGEND =
+  "float-left flex h-10 w-full items-center border-b border-hairline px-4 text-lg font-semibold";
+
+function SettingRow({
+  label,
+  help,
+  children,
+}: {
+  label: string;
+  help: string;
+  children: (id: string, helpId: string) => ReactNode;
+}) {
+  const id = useId();
+  const helpId = `${id}-help`;
+  return (
+    <div className="clear-both grid grid-cols-[13rem_minmax(0,1fr)] items-start gap-6 border-b border-hairline px-4 py-3.5 last:border-b-0">
+      <div>
+        <label htmlFor={id} className="font-medium">
+          {label}
+        </label>
+        <p id={helpId} className="mt-0.5 mb-0 text-sm text-sev-low">
+          {help}
+        </p>
+      </div>
+      <div className="flex min-h-7 items-center">{children(id, helpId)}</div>
+    </div>
+  );
 }
 
 function PoliciesForm({ loaded }: { loaded: Policies }) {
@@ -88,66 +113,87 @@ function PoliciesForm({ loaded }: { loaded: Policies }) {
     });
   }
 
-  const alert = invalid ?? (save.isError ? asAlert(save.error) : null);
+  const alert = invalid ?? (save.isError ? asApiError(save.error) : null);
 
   return (
     <>
-      {alert ? (
-        <p role="alert">
-          {alert.error} {alert.detail}
-        </p>
-      ) : null}
+      {alert ? <ErrorAlert error={alert} /> : null}
       <form
-        className="policy-form"
+        className="policy-form flex max-w-4xl flex-col gap-4"
+        onChange={() => {
+          if (save.isSuccess) {
+            save.reset();
+          }
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
-        <fieldset className="form-section">
-          <legend className="form-section-label">Execution</legend>
-          <label>
-            Blast radius
-            <select
-              value={blastRadius}
-              onChange={(event) =>
-                setBlastRadius(event.target.value as BlastRadius)
-              }
-            >
-              {BLAST_RADII.map((radius) => (
-                <option key={radius} value={radius}>
-                  {radius}
-                </option>
-              ))}
-            </select>
-          </label>
-        </fieldset>
-        <fieldset className="form-section">
-          <legend className="form-section-label">Automation</legend>
-          <label>
-            Auto-publish
-            <input
-              type="checkbox"
-              checked={autoPublish}
-              onChange={(event) => setAutoPublish(event.target.checked)}
-            />
-          </label>
-        </fieldset>
-        <fieldset className="form-section">
-          <legend className="form-section-label">Configuration</legend>
-          {JSON_FIELDS.map((field) => (
-            <label key={field.key}>
-              {field.label}
-              <textarea
-                value={text[field.key]}
+        <fieldset className={FIELDSET}>
+          <legend className={LEGEND}>Execution</legend>
+          <SettingRow label="Blast radius" help="Most intrusive action a run may take.">
+            {(id, helpId) => (
+              <select
+                id={id}
+                aria-describedby={helpId}
+                className="w-48"
+                value={blastRadius}
                 onChange={(event) =>
-                  setText((old) => ({ ...old, [field.key]: event.target.value }))
+                  setBlastRadius(event.target.value as BlastRadius)
                 }
+              >
+                {BLAST_RADII.map((radius) => (
+                  <option key={radius} value={radius}>
+                    {radius}
+                  </option>
+                ))}
+              </select>
+            )}
+          </SettingRow>
+        </fieldset>
+        <fieldset className={FIELDSET}>
+          <legend className={LEGEND}>Automation</legend>
+          <SettingRow
+            label="Auto-publish"
+            help="Publish tickets without a manual review step."
+          >
+            {(id, helpId) => (
+              <input
+                id={id}
+                aria-describedby={helpId}
+                type="checkbox"
+                checked={autoPublish}
+                onChange={(event) => setAutoPublish(event.target.checked)}
               />
-            </label>
+            )}
+          </SettingRow>
+        </fieldset>
+        <fieldset className={FIELDSET}>
+          <legend className={LEGEND}>Configuration</legend>
+          {JSON_FIELDS.map((field) => (
+            <SettingRow key={field.key} label={field.label} help="JSON object.">
+              {(id, helpId) => (
+                <textarea
+                  id={id}
+                  aria-describedby={helpId}
+                  spellCheck={false}
+                  className="mono min-h-28 w-full resize-y leading-relaxed"
+                  value={text[field.key]}
+                  onChange={(event) =>
+                    setText((old) => ({ ...old, [field.key]: event.target.value }))
+                  }
+                />
+              )}
+            </SettingRow>
           ))}
         </fieldset>
-        <button type="submit">Save</button>
+        <div className="flex items-center gap-3">
+          <Button type="submit" variant="primary" disabled={save.isPending}>
+            Save
+          </Button>
+          {save.isSuccess ? <span className="text-ok">Saved.</span> : null}
+        </div>
       </form>
     </>
   );
@@ -162,14 +208,11 @@ export function PoliciesPage() {
 
   return (
     <>
-      <header className="page-header">
-        <h1 className="page-title">Policies</h1>
-      </header>
-      {isError ? (
-        <p role="alert">
-          {asAlert(error).error} {asAlert(error).detail}
-        </p>
-      ) : null}
+      <PageHeader
+        title="Policies"
+        meta="Guardrails every run is held to."
+      />
+      {isError ? <ErrorAlert error={asApiError(error)} /> : null}
       {data ? <PoliciesForm loaded={data} /> : null}
     </>
   );

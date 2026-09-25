@@ -1,8 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { createRoute, Link } from "@tanstack/react-router";
 
-import { ApiError, apiRequest } from "../api";
+import { apiRequest } from "../api";
 import { chainHops, findingsForEngagement } from "../fixtures";
+import {
+  asApiError,
+  Empty,
+  ErrorAlert,
+  PageHeader,
+  Panel,
+  plural,
+} from "../ui";
 import { rootRoute } from "./__root";
 
 type GraphNode = { id: string; kind: string; label: string };
@@ -17,9 +25,8 @@ type GraphHop = {
 
 type Graph = { engagement_id: string; nodes: GraphNode[]; hops: GraphHop[] };
 
-function asApiError(err: unknown): ApiError {
-  return err instanceof ApiError ? err : new ApiError(0, "unavailable", "");
-}
+const NODE_LINK =
+  "rounded-sm border border-hairline-strong bg-raised px-2 py-1 text-ink no-underline hover:border-signal hover:text-signal";
 
 function fixtureGraph(engId: string): Graph {
   const nodes = findingsForEngagement(engId).map((finding) => ({
@@ -61,44 +68,61 @@ export function GraphPage() {
 
   return (
     <>
-      <h1 className="page-title">Graph {engId}</h1>
-      {isError ? (
-        <p role="alert">
-          {asApiError(error).error} {asApiError(error).detail}
-        </p>
-      ) : null}
-      <div className="panes">
-        <section aria-label="Attack graph">
+      <PageHeader
+        title={`Graph ${engId}`}
+        meta={`${plural(graph.nodes.length, "node")} · ${plural(graph.hops.length, "chain hop")}`}
+      />
+      {isError ? <ErrorAlert error={asApiError(error)} /> : null}
+      <Panel label="Attack graph" bodyClassName="flex flex-col gap-5 py-4">
+        <div>
+          <p className="mono mb-2 text-sev-low">Nodes</p>
           {/* role kept explicit: list-style: none drops it in Safari/VO */}
-          <ul role="list" aria-label="Nodes" className="mono node-list">
+          <ul
+            role="list"
+            aria-label="Nodes"
+            className="mono m-0 flex list-none flex-wrap gap-1.5 p-0"
+          >
             {graph.nodes.map((node) => (
-              <li key={node.id}>{node.label}</li>
+              <li
+                key={node.id}
+                className="rounded-sm border border-hairline bg-inset px-2 py-1"
+              >
+                {node.label}
+              </li>
             ))}
           </ul>
+        </div>
+        <div>
+          <p className="mono mb-2 text-sev-low">Chain hops</p>
           {graph.hops.length === 0 ? (
-            <p>
+            <Empty>
               No chain hops yet. A hunt records one when it reaches a finding
               from another.
-            </p>
+            </Empty>
           ) : null}
-          <ol>
+          <ol className="m-0 flex list-none flex-col gap-2 p-0">
             {graph.hops.map((hop) => (
-              <li key={hop.id}>
+              <li key={hop.id} className="mono flex flex-wrap items-center gap-2">
                 <Link
                   to="/findings/$findingId"
                   params={{ findingId: hop.from_id }}
+                  className={NODE_LINK}
                 >
                   {labels.get(hop.from_id) ?? hop.from_id}
                 </Link>
-                <span className="mono"> {hop.kind} → </span>
-                <Link to="/findings/$findingId" params={{ findingId: hop.to_id }}>
+                <span className="text-sev-low"> {hop.kind} → </span>
+                <Link
+                  to="/findings/$findingId"
+                  params={{ findingId: hop.to_id }}
+                  className={NODE_LINK}
+                >
                   {labels.get(hop.to_id) ?? hop.to_id}
                 </Link>
               </li>
             ))}
           </ol>
-        </section>
-      </div>
+        </div>
+      </Panel>
     </>
   );
 }

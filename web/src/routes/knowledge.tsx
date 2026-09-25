@@ -2,8 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 
-import { ApiError, apiRequest } from '../api';
+import { type ApiError, apiRequest } from '../api';
 import { knowledge as fixtureData } from '../knowledge-data';
+import {
+  asApiError,
+  Button,
+  cx,
+  Empty,
+  ErrorAlert,
+  fieldLabel,
+  PageHeader,
+  Panel,
+} from '../ui';
 import { rootRoute } from './__root';
 
 const KINDS = ['pdf', 'jira', 'github_issue', 'github_advisory'] as const;
@@ -45,9 +55,8 @@ function mergeIndexed(
   };
 }
 
-function asApiError(err: unknown): ApiError {
-  return err instanceof ApiError ? err : new ApiError(0, 'unavailable', '');
-}
+const INGEST_CARD =
+  'flex flex-col justify-between gap-3 rounded-sm border border-hairline bg-surface p-3';
 
 // The upload is JSON, not multipart: `apiRequest` is the one fetch helper
 // and it stringifies its body.
@@ -186,134 +195,189 @@ export function KnowledgePage() {
 
   return (
     <>
-      <header className='page-header'>
-        <h1 className='page-title'>Knowledge</h1>
-      </header>
+      <PageHeader
+        title='Knowledge'
+        meta={`Chunks decay with a ${knowledge.halflife_days}-day halflife.`}
+      />
       {alerts.map((item) => (
-        <p key={`${item.error}:${item.detail}`} role='alert'>
-          {item.error} {item.detail}
-        </p>
+        <ErrorAlert key={`${item.error}:${item.detail}`} error={item} />
       ))}
-      <p className='page-meta'>
-        Chunks decay with a {knowledge.halflife_days}-day halflife.
-      </p>
-      <div className='page-toolbar'>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          const file = fileInput.current?.files?.[0];
-          if (file) {
-            upload.mutate(file);
-          }
-        }}
-      >
-        <label>
-          PDF
-          <input ref={fileInput} type='file' accept='application/pdf' />
-        </label>
-        <button type='submit'>Upload</button>
-      </form>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          const jql = jqlInput.current?.value.trim() ?? '';
-          if (jql) {
-            jira.mutate(jql);
-          }
-        }}
-      >
-        <label>
-          JQL
-          <input ref={jqlInput} />
-        </label>
-        <button type='submit' disabled={jira.isPending}>
-          Index Jira
-        </button>
-      </form>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          const q = githubInput.current?.value.trim() ?? '';
-          if (q) {
-            github.mutate(q);
-          }
-        }}
-      >
-        <label>
-          GitHub issues
-          <input ref={githubInput} />
-        </label>
-        <button type='submit' disabled={github.isPending}>
-          Index GitHub issues
-        </button>
-      </form>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          const org = orgInput.current?.value.trim() ?? '';
-          const repo = repoInput.current?.value.trim() ?? '';
-          if (!org) {
-            return;
-          }
-          advisories.mutate(repo ? { org, repo } : { org });
-        }}
-      >
-        <label>
-          Connect GitHub org
-          <input ref={orgInput} />
-        </label>
-        <label>
-          Advisory repo
-          <input ref={repoInput} />
-        </label>
-        <button type='submit' disabled={advisories.isPending}>
-          Index advisories
-        </button>
-      </form>
-      <label>
-        Kind
-        <select value={kind} onChange={(event) => setKind(event.target.value)}>
-          <option value='all'>all</option>
-          {KINDS.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className='page-toolbar mb-5 grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-3'>
+        <form
+          className={INGEST_CARD}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const file = fileInput.current?.files?.[0];
+            if (file) {
+              upload.mutate(file);
+            }
+          }}
+        >
+          <label className={fieldLabel}>
+            PDF
+            <input ref={fileInput} type='file' accept='application/pdf' />
+          </label>
+          <Button type='submit' className='self-start'>
+            Upload
+          </Button>
+        </form>
+        <form
+          className={INGEST_CARD}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const jql = jqlInput.current?.value.trim() ?? '';
+            if (jql) {
+              jira.mutate(jql);
+            }
+          }}
+        >
+          <label className={fieldLabel}>
+            JQL
+            <input
+              ref={jqlInput}
+              className='mono'
+              placeholder='project = ACME AND text ~ IDOR'
+            />
+          </label>
+          <Button type='submit' className='self-start' disabled={jira.isPending}>
+            Index Jira
+          </Button>
+        </form>
+        <form
+          className={INGEST_CARD}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const q = githubInput.current?.value.trim() ?? '';
+            if (q) {
+              github.mutate(q);
+            }
+          }}
+        >
+          <label className={fieldLabel}>
+            GitHub issues
+            <input
+              ref={githubInput}
+              className='mono'
+              placeholder='repo:acme/app IDOR'
+            />
+          </label>
+          <Button
+            type='submit'
+            className='self-start'
+            disabled={github.isPending}
+          >
+            Index GitHub issues
+          </Button>
+        </form>
+        <form
+          className={INGEST_CARD}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const org = orgInput.current?.value.trim() ?? '';
+            const repo = repoInput.current?.value.trim() ?? '';
+            if (!org) {
+              return;
+            }
+            advisories.mutate(repo ? { org, repo } : { org });
+          }}
+        >
+          <div className='grid grid-cols-2 gap-2'>
+            <label className={fieldLabel}>
+              Connect GitHub org
+              <input ref={orgInput} className='mono min-w-0' />
+            </label>
+            <label className={fieldLabel}>
+              Advisory repo
+              <input ref={repoInput} className='mono min-w-0' />
+            </label>
+          </div>
+          <Button
+            type='submit'
+            className='self-start'
+            disabled={advisories.isPending}
+          >
+            Index advisories
+          </Button>
+        </form>
       </div>
-      <div className='panes case-file'>
-        <section aria-label='Sources'>
-          <ul>
+      <div className='case-file grid grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)] items-start gap-4'>
+        <Panel
+          label='Sources'
+          title='Sources'
+          bodyClassName='p-0!'
+          aside={
+            <label className='flex items-center gap-2 text-sm text-ink-muted'>
+              Kind
+              <select
+                className='h-6! text-sm'
+                value={kind}
+                onChange={(event) => setKind(event.target.value)}
+              >
+                <option value='all'>all</option>
+                {KINDS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          }
+        >
+          <ul className='m-0 list-none divide-y divide-hairline p-0'>
             {sources.map((source) => (
-              <li key={source.id}>
+              <li
+                key={source.id}
+                className={cx(
+                  'relative px-4 py-2.5',
+                  source.id === opened?.id &&
+                    'bg-raised before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-signal',
+                )}
+              >
                 <Link
                   to='/knowledge'
                   search={{ source: source.id, page: source.page ?? undefined }}
+                  className='block font-medium text-ink no-underline hover:text-signal'
                 >
                   {source.title}
                 </Link>
-                <span className='mono'> {source.citation}</span>
+                <span className='mono mt-1 flex items-center gap-2 text-sev-low'>
+                  <span className='rounded-xs border border-hairline px-1'>
+                    {source.kind}
+                  </span>{' '}
+                  {source.citation}
+                </span>
               </li>
             ))}
           </ul>
-          {sources.length === 0 ? <p>No sources of this kind yet.</p> : null}
-        </section>
-        <section aria-label='Cited page'>
+          {sources.length === 0 ? (
+            <div className='px-4 py-3'>
+              <Empty>No sources of this kind yet.</Empty>
+            </div>
+          ) : null}
+        </Panel>
+        <Panel label='Cited page' bodyClassName='px-5! py-4!'>
           {opened ? (
             <>
-              <h2>{opened.citation}</h2>
-              <p className='mono'>
+              <h2 className='mono m-0 font-medium text-signal'>
+                {opened.citation}
+              </h2>
+              <p className='mono mt-1 mb-4 break-all text-sev-low'>
                 {opened.kind === 'jira' ||
                 opened.kind === 'github_issue' ||
                 opened.kind === 'github_advisory'
                   ? opened.uri
                   : `page ${page ?? opened.page}`}
               </p>
-              <p>{opened.page_text}</p>
+              <div className='border-t border-hairline pt-4'>
+                <p className='m-0 max-w-prose font-serif text-lg leading-relaxed'>
+                  {opened.page_text}
+                </p>
+              </div>
             </>
-          ) : null}
-        </section>
+          ) : (
+            <Empty>Select a source to read its cited page.</Empty>
+          )}
+        </Panel>
       </div>
     </>
   );

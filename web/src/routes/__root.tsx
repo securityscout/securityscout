@@ -2,24 +2,43 @@ import { createRootRoute, Link, Outlet } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, apiRequest } from '../api';
+import { icons } from '../icons';
+import { asApiError, Button, ErrorAlert } from '../ui';
 
 const NAV = [
-  { label: 'Engagements', to: '/' },
+  { label: 'Engagements', to: '/', icon: 'engagements', group: 'Operate' },
   {
     label: 'Runs',
     to: '/engagements/$engId/runs/$runId',
     params: { engId: 'eng_1', runId: 'run_1' },
+    icon: 'runs',
+    group: 'Operate',
   },
   {
     label: 'Findings',
     to: '/findings/$findingId',
     params: { findingId: 'f1' },
+    icon: 'findings',
+    group: 'Operate',
   },
-  { label: 'Graph', to: '/graph/$engId', params: { engId: 'eng_1' } },
-  { label: 'Knowledge', to: '/knowledge' },
-  { label: 'Policies', to: '/policies' },
-  { label: 'Calibration', to: '/calibration' },
+  {
+    label: 'Graph',
+    to: '/graph/$engId',
+    params: { engId: 'eng_1' },
+    icon: 'graph',
+    group: 'Operate',
+  },
+  { label: 'Knowledge', to: '/knowledge', icon: 'knowledge', group: 'Configure' },
+  { label: 'Policies', to: '/policies', icon: 'policies', group: 'Configure' },
+  {
+    label: 'Calibration',
+    to: '/calibration',
+    icon: 'calibration',
+    group: 'Configure',
+  },
 ] as const;
+
+const NAV_GROUPS = ['Operate', 'Configure'] as const;
 
 const MONTHLY_BUDGET_USD = 200;
 
@@ -27,10 +46,6 @@ function dialogItems(dialog: HTMLElement | null) {
   return dialog
     ? [...dialog.querySelectorAll<HTMLElement>('input, a, button')]
     : [];
-}
-
-function asApiError(err: unknown): ApiError {
-  return err instanceof ApiError ? err : new ApiError(0, 'unavailable', '');
 }
 
 async function killAllRuns(): Promise<ApiError[]> {
@@ -144,83 +159,129 @@ export function Shell() {
   }, [paletteOpen]);
 
   return (
-    <div className='shell'>
-      <nav className='rail' aria-label='Rail' inert={paletteOpen || undefined}>
-        <p className='wordmark'>Security Scout</p>
-        {NAV.map((item) => (
-          <Link
-            key={item.label}
-            to={item.to}
-            params={'params' in item ? item.params : undefined}
-          >
-            {item.label}
-          </Link>
-        ))}
+    <div className='grid min-h-screen grid-cols-[13.5rem_minmax(0,1fr)]'>
+      <nav
+        aria-label='Rail'
+        inert={paletteOpen || undefined}
+        className='sticky top-0 flex h-screen flex-col border-r border-hairline bg-surface'
+      >
+        <p className='m-0 flex h-12 shrink-0 items-center gap-2 border-b border-hairline px-4 font-serif text-lg font-semibold'>
+          <span aria-hidden='true' className='size-2 rounded-[1px] bg-signal' />
+          Security Scout
+        </p>
+        <div className='flex flex-col gap-5 overflow-y-auto px-2 py-4'>
+          {NAV_GROUPS.map((group) => (
+            <div key={group} className='flex flex-col gap-px'>
+              <p className='mono mb-1.5 px-2.5 text-sev-low'>{group}</p>
+              {NAV.filter((item) => item.group === group).map((item) => (
+                <Link
+                  key={item.label}
+                  to={item.to}
+                  params={'params' in item ? item.params : undefined}
+                  className='relative flex h-8 items-center gap-2.5 rounded-sm px-2.5 text-ink-muted no-underline transition-colors hover:bg-raised hover:text-ink aria-[current=page]:bg-raised aria-[current=page]:font-medium aria-[current=page]:text-ink aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-1.5 aria-[current=page]:before:left-0 aria-[current=page]:before:w-0.5 aria-[current=page]:before:bg-signal'
+                >
+                  {icons[item.icon]}
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </div>
       </nav>
-      <div className='main' inert={paletteOpen || undefined}>
-        <div className='top'>
+      <div className='flex min-w-0 flex-col' inert={paletteOpen || undefined}>
+        <div className='sticky top-0 z-10 flex h-12 shrink-0 items-center gap-3 border-b border-hairline bg-surface px-5'>
           <button
             ref={triggerRef}
             type='button'
-            className='chrome-search'
+            className='chrome-search flex h-8 cursor-pointer items-center gap-2 rounded-sm border border-hairline bg-inset px-2.5 font-normal text-sev-low transition-colors hover:border-hairline-strong'
             aria-label='Command palette'
             onClick={openPalette}
           >
-            Search
-            <kbd>⌘K</kbd>
+            {icons.search}
+            <span className='flex-1'>Jump to…</span>
+            <kbd className='rounded-xs border border-hairline px-1 text-sev-low'>
+              ⌘K
+            </kbd>
           </button>
-          <div className='top-end'>
+          <div className='ml-auto flex shrink-0 items-center gap-4'>
             <div
               role='meter'
               aria-label='Budget remaining'
               aria-valuemin={0}
               aria-valuemax={MONTHLY_BUDGET_USD}
               aria-valuenow={MONTHLY_BUDGET_USD}
+              className='flex items-center gap-2.5'
             >
-              <span className='meter-track'>
-                <span className='meter-fill' />
+              <span className='text-sm text-ink-muted'>Budget</span>
+              <span className='block h-1.5 w-24 overflow-hidden rounded-full bg-inset'>
+                <span className='block h-full w-full bg-signal' />
               </span>
-              ${MONTHLY_BUDGET_USD}
+              <span className='mono tabular-nums'>${MONTHLY_BUDGET_USD}</span>
             </div>
-            <button type='button' onClick={() => void handleKill()}>
+            <span aria-hidden='true' className='h-5 w-px bg-hairline' />
+            <Button variant='danger' onClick={() => void handleKill()}>
+              {icons.power}
               Kill switch
-            </button>
+            </Button>
           </div>
         </div>
-        {killErrors.length > 0 ? (
-          <p role='alert'>
-            {killErrors.map((err) => `${err.error} ${err.detail}`).join('; ')}
-          </p>
-        ) : null}
-        <div className='page'>
+        <div className='w-full max-w-[96rem] px-6 py-5'>
+          {killErrors.length > 0 ? <ErrorAlert error={killErrors} /> : null}
           <Outlet />
         </div>
       </div>
       {paletteOpen ? (
-        <div
-          ref={dialogRef}
-          role='dialog'
-          aria-label='Command palette'
-          aria-modal='true'
-          className='palette'
-        >
-          <input
-            aria-label='Search destinations'
-            value={paletteQuery}
-            onChange={(event) => setPaletteQuery(event.target.value)}
+        <>
+          <div
+            aria-hidden='true'
+            className='fixed inset-0 z-20 bg-inset/70'
+            onClick={closePalette}
           />
-          {destinations.map((item) => (
-            <Link
-              key={item.label}
-              to={item.to}
-              params={'params' in item ? item.params : undefined}
-              onClick={closePalette}
-            >
-              {item.label}
-            </Link>
-          ))}
-          {destinations.length === 0 ? <p>No matching destinations.</p> : null}
-        </div>
+          <div
+            ref={dialogRef}
+            role='dialog'
+            aria-label='Command palette'
+            aria-modal='true'
+            className='fixed inset-x-0 top-[14vh] z-30 mx-auto w-[min(36rem,calc(100vw-2rem))] overflow-hidden rounded-sm border border-hairline-strong bg-surface shadow-[0_16px_48px_-12px_rgb(0_0_0/0.6)]'
+          >
+            <div className='flex items-center gap-2 border-b border-hairline px-3 text-sev-low'>
+              {icons.search}
+              <input
+                aria-label='Search destinations'
+                placeholder='Search destinations'
+                value={paletteQuery}
+                onChange={(event) => setPaletteQuery(event.target.value)}
+                className='h-11 flex-1 border-0 bg-transparent px-0 text-base focus-visible:outline-none'
+              />
+            </div>
+            <div className='max-h-80 overflow-y-auto p-1.5'>
+              {destinations.map((item) => (
+                <Link
+                  key={item.label}
+                  to={item.to}
+                  params={'params' in item ? item.params : undefined}
+                  onClick={closePalette}
+                  className='flex h-9 items-center gap-2.5 rounded-sm px-2.5 text-ink no-underline hover:bg-raised focus-visible:bg-raised'
+                >
+                  <span className='text-sev-low'>{icons[item.icon]}</span>
+                  <span className='flex-1'>{item.label}</span>
+                  <span aria-hidden='true' className='mono text-sev-low'>
+                    {item.group}
+                  </span>
+                </Link>
+              ))}
+              {destinations.length === 0 ? (
+                <p className='m-0 px-2.5 py-3 text-ink-muted'>
+                  No matching destinations.
+                </p>
+              ) : null}
+            </div>
+            <p className='mono m-0 flex gap-4 border-t border-hairline px-3 py-2 text-sev-low'>
+              <span>Tab to move</span>
+              <span>Esc to close</span>
+            </p>
+          </div>
+        </>
       ) : null}
     </div>
   );

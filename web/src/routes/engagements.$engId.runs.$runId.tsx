@@ -2,8 +2,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { ApiError, apiRequest } from "../api";
+import { type ApiError, apiRequest } from "../api";
 import { run as runFixture } from "../fixtures";
+import {
+  asApiError,
+  Button,
+  cx,
+  Empty,
+  ErrorAlert,
+  fieldLabel,
+  PageHeader,
+  Panel,
+  statusTone,
+  toneText,
+} from "../ui";
 import { rootRoute } from "./__root";
 
 type Span = {
@@ -27,10 +39,6 @@ type Run = {
 };
 
 const TERMINAL = ["cancelled", "done", "error"];
-
-function asApiError(err: unknown): ApiError {
-  return err instanceof ApiError ? err : new ApiError(0, "unavailable", "");
-}
 
 function steps(status: string): string[] {
   return ["queued", "running", TERMINAL.includes(status) ? status : "done"];
@@ -72,7 +80,7 @@ function handoffs(spans: Span[]): string[] {
 }
 
 export function RunPage() {
-  const { runId } = runRoute.useParams();
+  const { engId, runId } = runRoute.useParams();
   const queryClient = useQueryClient();
   const [killError, setKillError] = useState<ApiError | null>(null);
   const [steerOpen, setSteerOpen] = useState(false);
@@ -106,73 +114,145 @@ export function RunPage() {
 
   return (
     <div>
-      <h1 className="page-title">Run {runId}</h1>
-      <div className="banner">
-        <p role="status" data-live={status === "running" ? "true" : undefined}>
-          {status}
-        </p>
-        <progress
-          aria-label="Budget"
-          value={limit === null ? undefined : spent}
-          max={limit === null ? undefined : limit}
-        />
-        <span className="mono">{spent.toFixed(2)} USD spent</span>
+      <PageHeader
+        eyebrow={`Engagement ${engId}`}
+        title={`Run ${runId}`}
+        meta="No worker is attached. Pause and steer land with the hunt playbook."
+        actions={
+          <>
+            <Button
+              variant="danger"
+              onClick={() => kill.mutate()}
+              disabled={TERMINAL.includes(status) || kill.isPending}
+            >
+              Kill run
+            </Button>
+            <Button disabled>Pause</Button>
+            <Button onClick={() => setSteerOpen((open) => !open)}>Steer</Button>
+          </>
+        }
+      />
+      {shown ? <ErrorAlert error={shown} /> : null}
+
+      <div className="mb-4 grid grid-cols-3 divide-x divide-hairline rounded-sm border border-hairline bg-surface">
+        <div className="px-4 py-3">
+          <p className="mono mb-1.5 text-sev-low">Status</p>
+          <p
+            role="status"
+            data-live={status === "running" ? "true" : undefined}
+            className={cx(
+              "m-0 flex items-center gap-2 text-lg font-semibold",
+              toneText(statusTone(status)),
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className="live-dot size-2 rounded-full bg-current"
+            />
+            {status}
+          </p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="mono mb-1.5 text-sev-low">Budget</p>
+          <div className="flex items-center gap-3">
+            <progress
+              aria-label="Budget"
+              value={limit === null ? undefined : spent}
+              max={limit === null ? undefined : limit}
+            />
+            <span className="mono tabular-nums">
+              {spent.toFixed(2)} USD spent
+              {limit === null ? null : (
+                <span className="text-sev-low"> / {limit.toFixed(2)}</span>
+              )}
+            </span>
+          </div>
+        </div>
+        <div className="px-4 py-3">
+          <p className="mono mb-1.5 text-sev-low">Tool spans</p>
+          <p className="m-0 text-lg font-semibold tabular-nums">
+            {spans.length}
+          </p>
+        </div>
       </div>
 
-      <div className="console">
-        <section aria-label="Playbook steps">
-          <h2>Playbook</h2>
-          <p className="mono">
+      <div className="console grid grid-cols-[15rem_minmax(0,1fr)_17rem] items-start gap-4">
+        <Panel label="Playbook steps" title="Playbook">
+          <p className="mono mb-3 text-ink-muted">
             {run?.playbook ?? ""} {run?.mode ?? ""}
           </p>
-          <ol>
+          <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
             {steps(status).map((step) => (
-              <li key={step} aria-current={step === status ? "step" : undefined}>
+              <li
+                key={step}
+                aria-current={step === status ? "step" : undefined}
+                className="flex items-center gap-2.5 text-ink-muted before:size-2 before:rounded-full before:border before:border-hairline-strong aria-[current=step]:font-medium aria-[current=step]:text-ink aria-[current=step]:before:border-signal aria-[current=step]:before:bg-signal"
+              >
                 {step}
               </li>
             ))}
           </ol>
-        </section>
+        </Panel>
 
-        <section aria-label="Evidence timeline">
-          <h2>Evidence</h2>
+        <Panel label="Evidence timeline" title="Evidence" bodyClassName="p-0!">
           {spans.length === 0 ? (
-            <p>No tool spans yet. The gateway writes one per call.</p>
+            <div className="px-4 py-3">
+              <Empty>No tool spans yet. The gateway writes one per call.</Empty>
+            </div>
           ) : (
-            <ol>
+            <ol className="m-0 list-none divide-y divide-hairline p-0">
               {spans.map((span) => (
-                <li key={span.id}>
-                  <time className="mono" dateTime={span.t ?? undefined}>
+                <li
+                  key={span.id}
+                  className="grid grid-cols-[max-content_6rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2"
+                >
+                  <time
+                    className="mono whitespace-nowrap text-sev-low"
+                    dateTime={span.t ?? undefined}
+                  >
                     {span.t ?? ""}
                   </time>{" "}
-                  {agentOf(span)}{" "}
-                  {span.tool ?? "unknown"}{" "}
-                  <code>
+                  <span className="truncate font-medium">{agentOf(span)}</span>{" "}
+                  <span className="mono truncate">
+                    {span.tool ?? "unknown"}
+                  </span>{" "}
+                  <code className="text-ink-muted">
                     {short(span.args_hash)} → {short(span.result_sha256)}
                   </code>
                 </li>
               ))}
             </ol>
           )}
-        </section>
+        </Panel>
 
-        <section aria-label="Agent graph">
-          <h2>Agent graph</h2>
+        <Panel label="Agent graph" title="Agent graph">
           {spans.length === 0 ? (
-            <p>No agents have run.</p>
+            <Empty>No agents have run.</Empty>
           ) : (
             <>
-              <ul aria-label="Agents">
+              <ul
+                aria-label="Agents"
+                className="m-0 mb-3 flex list-none flex-col gap-1.5 p-0"
+              >
                 {agentCounts(spans).map((entry) => (
-                  <li key={entry.agent}>
-                    {entry.agent} ×{entry.count}
+                  <li
+                    key={entry.agent}
+                    className="flex items-center justify-between font-medium"
+                  >
+                    {entry.agent}
+                    <span className="mono font-normal text-sev-low">
+                      ×{entry.count}
+                    </span>
                   </li>
                 ))}
               </ul>
               {edges.length === 0 ? (
-                <p>One agent so far — no handoffs.</p>
+                <Empty>One agent so far — no handoffs.</Empty>
               ) : (
-                <ul aria-label="Handoffs">
+                <ul
+                  aria-label="Handoffs"
+                  className="mono m-0 flex list-none flex-col gap-1.5 border-t border-hairline p-0 pt-3 text-ink-muted"
+                >
                   {edges.map((edge) => (
                     <li key={edge}>{edge}</li>
                   ))}
@@ -180,45 +260,29 @@ export function RunPage() {
               )}
             </>
           )}
-        </section>
+        </Panel>
       </div>
-
-      <div className="actions">
-        <button
-          type="button"
-          onClick={() => kill.mutate()}
-          disabled={TERMINAL.includes(status) || kill.isPending}
-        >
-          Kill run
-        </button>
-        <button type="button" disabled>
-          Pause
-        </button>
-        <button type="button" onClick={() => setSteerOpen((open) => !open)}>
-          Steer
-        </button>
-      </div>
-      <p>No worker is attached. Pause and steer land with the hunt playbook.</p>
 
       {steerOpen ? (
-        <div role="dialog" aria-label="Steer" className="drawer">
-          <label>
+        <div
+          role="dialog"
+          aria-label="Steer"
+          className="fixed right-6 bottom-6 z-20 flex w-96 flex-col gap-4 rounded-sm border border-hairline-strong bg-surface p-5 shadow-[0_16px_48px_-12px_rgb(0_0_0/0.6)]"
+        >
+          <h2 className="m-0 text-lg font-semibold">Steer</h2>
+          <label className={fieldLabel}>
             Instruction
-            <textarea rows={3} />
+            <textarea rows={5} className="resize-y" />
           </label>
-          <button type="button" disabled>
-            Send
-          </button>
-          <button type="button" onClick={() => setSteerOpen(false)}>
-            Close
-          </button>
+          <div className="flex gap-2">
+            <Button variant="primary" disabled>
+              Send
+            </Button>
+            <Button variant="ghost" onClick={() => setSteerOpen(false)}>
+              Close
+            </Button>
+          </div>
         </div>
-      ) : null}
-
-      {shown ? (
-        <p role="alert">
-          {shown.error} {shown.detail}
-        </p>
       ) : null}
     </div>
   );

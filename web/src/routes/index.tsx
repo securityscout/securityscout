@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { ApiError, apiRequest } from "../api";
+import { apiRequest } from "../api";
 import { engagement } from "../fixtures";
+import { asApiError, Button, ErrorAlert, fieldLabel } from "../ui";
 import { rootRoute } from "./__root";
 
 type EngagementRow = { id: string; name: string; org: string };
@@ -17,13 +18,6 @@ type EngagementResponse = EngagementRow & {
 type ImportResponse = EngagementResponse & { repos: unknown[] };
 
 type FormError = { error: string; detail: string };
-
-function asFormError(err: unknown): FormError {
-  if (err instanceof ApiError) {
-    return { error: err.error, detail: err.detail };
-  }
-  return { error: "unavailable", detail: "" };
-}
 
 const REPO_URL_RE =
   /^(?:https?:\/\/(?:www\.)?github\.com\/)?([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/;
@@ -123,86 +117,102 @@ export function EngagementsPage() {
   });
 
   const alert = isListError
-    ? asFormError(listError)
+    ? asApiError(listError)
     : importMutation.isError
-      ? asFormError(importMutation.error)
+      ? asApiError(importMutation.error)
       : createMutation.isError
-        ? asFormError(createMutation.error)
+        ? asApiError(createMutation.error)
         : invalidUrlError;
 
   return (
-    <>
+    <div>
       <h1 className="page-title">Engagements</h1>
-      {alert ? (
-        <p role="alert">
-          {alert.error} {alert.detail}
-        </p>
-      ) : null}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          void form.handleSubmit();
-        }}
-      >
-        <form.Field name="org">
-          {(field) => (
-            <label>
-              Org
-              <input
-                value={field.state.value}
-                onChange={(event) => field.handleChange(event.target.value)}
-              />
-            </label>
-          )}
-        </form.Field>
-        <form.Field name="repoUrl">
-          {(field) => (
-            <label>
-              Repo URL
-              <input
-                value={field.state.value}
-                onChange={(event) => field.handleChange(event.target.value)}
-              />
-            </label>
-          )}
-        </form.Field>
-        <button type="submit">Add</button>
-      </form>
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Name</th>
-            <th>Org</th>
-            <th>Env</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
-            <tr>
-              <td colSpan={4}>
-                No GitHub token. Paste a fine-scoped PAT or run{" "}
-                <code>gh auth login</code>.
-              </td>
-            </tr>
-          ) : (
-            rows.map((row) => (
-              <tr key={row.id}>
-                <td>
-                  <Link to="/engagements/$engId" params={{ engId: row.id }}>
-                    {row.id}
-                  </Link>
-                </td>
-                <td>{row.name}</td>
-                <td>{row.org}</td>
-                <td></td>
+      <p className="mt-1.5 text-ink-muted">
+        Repositories and GitHub orgs under assessment.
+      </p>
+      <div className="mt-4 border-t border-hairline pt-5">
+        {alert ? <ErrorAlert error={alert} /> : null}
+        <form
+          className="mb-4 flex flex-wrap items-end gap-3 rounded-sm border border-hairline bg-surface px-4 py-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void form.handleSubmit();
+          }}
+        >
+          <form.Field name="org">
+            {(field) => (
+              <label className={fieldLabel}>
+                Org
+                <input
+                  className="w-56"
+                  value={field.state.value}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                />
+              </label>
+            )}
+          </form.Field>
+          <span aria-hidden="true" className="mono pb-1.5 text-sev-low">
+            or
+          </span>
+          <form.Field name="repoUrl">
+            {(field) => (
+              <label className={fieldLabel}>
+                Repo URL
+                <input
+                  className="w-80"
+                  placeholder="owner/name"
+                  value={field.state.value}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                />
+              </label>
+            )}
+          </form.Field>
+          <Button type="submit" variant="primary">
+            Add
+          </Button>
+        </form>
+        <div className="overflow-hidden rounded-sm border border-hairline bg-surface">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Org</th>
+                <th>Env</th>
               </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="py-8 text-center text-ink-muted">
+                    No GitHub token. Paste a fine-scoped PAT or run{" "}
+                    <code className="text-ink">gh auth login</code>.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="mono">
+                      <Link
+                        to="/engagements/$engId"
+                        params={{ engId: row.id }}
+                        className="text-signal no-underline hover:underline"
+                      >
+                        {row.id}
+                      </Link>
+                    </td>
+                    <td className="font-medium">{row.name}</td>
+                    <td className="text-ink-muted">{row.org}</td>
+                    <td></td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   );
 }
 

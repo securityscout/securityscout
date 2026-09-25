@@ -2,8 +2,19 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { createRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-import { ApiError, apiRequest } from "../api";
+import { type ApiError, apiRequest } from "../api";
 import { chainHops, findingById } from "../fixtures";
+import {
+  asApiError,
+  Badge,
+  Button,
+  Empty,
+  ErrorAlert,
+  Panel,
+  severityTone,
+  SlotPanel,
+  statusTone,
+} from "../ui";
 import { rootRoute } from "./__root";
 
 type ReviewAction = "accept" | "reject" | "accept_risk";
@@ -16,16 +27,18 @@ type Ticket = {
   published_at: string;
 };
 
-function asApiError(err: unknown): ApiError {
-  return err instanceof ApiError ? err : new ApiError(0, "unavailable", "");
-}
+const DL = "m-0 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2.5";
 
 function ChainEnd({ findingId, endId }: { findingId: string; endId: string }) {
   if (endId === findingId) {
-    return <span>{endId}</span>;
+    return <span className="text-ink">{endId}</span>;
   }
   return (
-    <Link to="/findings/$findingId" params={{ findingId: endId }}>
+    <Link
+      to="/findings/$findingId"
+      params={{ findingId: endId }}
+      className="text-signal no-underline hover:underline"
+    >
       {endId}
     </Link>
   );
@@ -136,66 +149,123 @@ export function FindingPage() {
   }, [replayMutate]);
 
   if (!finding) {
-    return <p>Finding {findingId}</p>;
+    return <p className="text-ink-muted">Finding {findingId}</p>;
   }
 
   return (
     <div>
-      <header role="banner" className="banner">
-        <span>{finding.severity}</span>
-        <span>{finding.vuln_class}</span>
-        <span className="mono">{finding.sha}</span>
-        <span>{status}</span>
+      <header
+        role="banner"
+        className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-4"
+      >
+        <div className="min-w-0">
+          <p className="mono mb-1.5 text-sev-low">
+            Case file · {finding.run_id}
+          </p>
+          <h1 className="page-title">Finding {finding.id}</h1>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <Badge tone={severityTone(finding.severity)}>{finding.severity}</Badge>
+            <Badge>{finding.vuln_class}</Badge>
+            <Badge tone={statusTone(status)}>{status}</Badge>
+            <span className="mono text-sev-low">{finding.sha}</span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <kbd
+            aria-hidden="true"
+            className="rounded-xs border border-hairline px-1 text-sev-low"
+          >
+            r
+          </kbd>
+          <Button variant="primary" onClick={() => replay.mutate()}>
+            Replay
+          </Button>
+          <span aria-hidden="true" className="mx-1 h-5 w-px bg-hairline" />
+          <Button onClick={() => review.mutate("accept")}>Accept</Button>
+          <Button onClick={() => review.mutate("reject")}>Reject</Button>
+          <Button onClick={() => review.mutate("accept_risk")}>
+            Accept risk
+          </Button>
+        </div>
       </header>
-      <div className="panes case-file">
-        <section aria-label="Source">
-          {finding.file}:{finding.line}
-        </section>
-        <section aria-label="Proof">
-          <p>{finding.proof.kind}</p>
-          <p className="mono">{finding.proof.artifact_uri}</p>
-          <p className="mono">{finding.proof.replay.command}</p>
-        </section>
-        <section aria-label="Chain" className="case-file-wide">
-          <ol>
-            {hops.map((hop) => (
-              <li key={`${hop.from_id}-${hop.to_id}`}>
-                <ChainEnd findingId={findingId} endId={hop.from_id} />
-                <span className="mono"> {hop.kind} → </span>
-                <ChainEnd findingId={findingId} endId={hop.to_id} />
-              </li>
-            ))}
-          </ol>
-        </section>
-        <section aria-label="Knowledge" className="case-file-wide" />
-        <section aria-label="Ticket" className="case-file-wide">
+      {error ? <ErrorAlert error={error} /> : null}
+      {replayStatus ? (
+        <p
+          role="status"
+          className="mb-4 flex items-center gap-2 rounded-sm border border-hairline bg-surface px-3 py-2"
+        >
+          <span className="text-ink-muted">Replay</span>
+          <Badge tone={statusTone(replayStatus)}>{replayStatus}</Badge>
+        </p>
+      ) : null}
+      <div className="case-file grid grid-cols-2 gap-4">
+        <Panel label="Source" title="Source">
+          <dl className={DL}>
+            <dt className="text-sev-low">Location</dt>
+            <dd className="mono m-0 break-all">
+              {finding.file}:{finding.line}
+            </dd>
+            <dt className="text-sev-low">Rule</dt>
+            <dd className="mono m-0">{finding.rule_id}</dd>
+            <dt className="text-sev-low">Repository</dt>
+            <dd className="mono m-0 break-all text-ink-muted">
+              {finding.repo_url}
+            </dd>
+          </dl>
+        </Panel>
+        <Panel label="Proof" title="Proof">
+          <dl className={DL}>
+            <dt className="text-sev-low">Kind</dt>
+            <dd className="m-0">{finding.proof.kind}</dd>
+            <dt className="text-sev-low">Artifact</dt>
+            <dd className="mono m-0 break-all">{finding.proof.artifact_uri}</dd>
+            <dt className="text-sev-low">Replay</dt>
+            <dd className="m-0">
+              <code className="block rounded-sm border border-hairline bg-inset px-2 py-1.5">
+                {finding.proof.replay.command}
+              </code>
+            </dd>
+          </dl>
+        </Panel>
+        <Panel label="Chain" title="Chain" className="col-span-full">
+          {hops.length === 0 ? (
+            <Empty>No chain hops touch this finding.</Empty>
+          ) : (
+            <ol className="m-0 flex list-none flex-col gap-2 p-0">
+              {hops.map((hop) => (
+                <li
+                  key={`${hop.from_id}-${hop.to_id}`}
+                  className="mono flex items-center gap-2"
+                >
+                  <ChainEnd findingId={findingId} endId={hop.from_id} />
+                  <span className="text-sev-low"> {hop.kind} → </span>
+                  <ChainEnd findingId={findingId} endId={hop.to_id} />
+                </li>
+              ))}
+            </ol>
+          )}
+        </Panel>
+        <SlotPanel
+          label="Knowledge"
+          empty="No sources cited for this finding."
+          className="col-span-full"
+        />
+        <SlotPanel
+          label="Ticket"
+          empty="No ticket published."
+          className="col-span-full"
+        >
           {findingTickets.map((ticket) => (
-            <a key={ticket.id} href={ticket.url}>
+            <a
+              key={ticket.id}
+              href={ticket.url}
+              className="mono block text-signal no-underline hover:underline"
+            >
               {ticket.url}
             </a>
           ))}
-        </section>
+        </SlotPanel>
       </div>
-      <div className="actions">
-        <button type="button" onClick={() => replay.mutate()}>
-          Replay
-        </button>
-        <button type="button" onClick={() => review.mutate("accept")}>
-          Accept
-        </button>
-        <button type="button" onClick={() => review.mutate("reject")}>
-          Reject
-        </button>
-        <button type="button" onClick={() => review.mutate("accept_risk")}>
-          Accept risk
-        </button>
-      </div>
-      {error ? (
-        <p role="alert">
-          {error.error} {error.detail}
-        </p>
-      ) : null}
-      {replayStatus ? <p role="status">{replayStatus}</p> : null}
     </div>
   );
 }
