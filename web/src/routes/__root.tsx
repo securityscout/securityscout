@@ -54,9 +54,15 @@ async function killAllRuns(): Promise<ApiError[]> {
   );
   const failures: ApiError[] = [];
   for (const eng of engagements) {
-    const { runs } = await apiRequest<{
-      runs: { id: string; status: string }[];
-    }>(`/engagements/${eng.id}/runs`);
+    let runs: { id: string; status: string }[];
+    try {
+      ({ runs } = await apiRequest<{
+        runs: { id: string; status: string }[];
+      }>(`/engagements/${eng.id}/runs`));
+    } catch (err) {
+      failures.push(asApiError(err));
+      continue;
+    }
     for (const run of runs) {
       if (run.status !== 'queued' && run.status !== 'running') {
         continue;

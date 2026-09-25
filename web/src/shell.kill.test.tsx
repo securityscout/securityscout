@@ -95,3 +95,33 @@ test("both cancels failing surfaces both errors, not just the last one", async (
   expect(alert).toHaveTextContent("cannot cancel run_a");
   expect(alert).toHaveTextContent("cannot cancel run_b");
 });
+
+test("a failed runs list for one engagement still cancels the others", async () => {
+  const user = userEvent.setup();
+  fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    if (method === "GET" && url.endsWith("/engagements")) {
+      return jsonResponse(200, { engagements: [{ id: "eng_1" }, { id: "eng_2" }] });
+    }
+    if (method === "GET" && url.endsWith("/engagements/eng_1/runs")) {
+      return jsonResponse(500, { error: "internal", detail: "runs list failed for eng_1" });
+    }
+    if (method === "GET" && url.endsWith("/engagements/eng_2/runs")) {
+      return jsonResponse(200, { runs: [{ id: "run_c", status: "running" }] });
+    }
+    if (method === "POST" && url.endsWith("/runs/run_c/cancel")) {
+      return jsonResponse(200, { id: "run_c", status: "cancelled" });
+    }
+    return jsonResponse(404, { error: "not_found", detail: "" });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<App initialPath="/" />);
+
+  await user.click(screen.getByRole("button", { name: /kill switch/i }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("runs list failed for eng_1");
+  const cancelled = fetchMock.mock.calls
+    .filter(([, init]) => (init as RequestInit | undefined)?.method === "POST")
+    .map(([url]) => url);
+  expect(cancelled).toEqual([expect.stringMatching(/\/runs\/run_c\/cancel$/)]);
+});
