@@ -29,6 +29,90 @@ type Ticket = {
 
 const DL = "m-0 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2.5";
 
+const GITHUB_REPO =
+  /^https:\/\/github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/;
+const COMMIT_SHA = /^[0-9a-f]{7,64}$/;
+
+/**
+ * Permalink to one line of a file at a commit on github.com, or null when
+ * any input is not a plain GitHub https repo, hex sha, relative path, or
+ * positive line. These fields will come from the API, so nothing is trusted.
+ */
+export function githubBlobUrl(
+  repoUrl: string,
+  sha: string,
+  file: string,
+  line: number,
+): string | null {
+  const repo = GITHUB_REPO.exec(repoUrl);
+  if (!repo) {
+    return null;
+  }
+  const [, owner, name] = repo;
+  if ([owner, name].some((part) => part === "." || part === "..")) {
+    return null;
+  }
+  if (!COMMIT_SHA.test(sha)) {
+    return null;
+  }
+  const segments = file.split("/");
+  if (segments.some((part) => part === "" || part === "." || part === "..")) {
+    return null;
+  }
+  if (!Number.isSafeInteger(line) || line < 1) {
+    return null;
+  }
+  let path: string;
+  try {
+    path = segments.map(encodeURIComponent).join("/");
+  } catch {
+    // A lone surrogate (a non-UTF-8 git path) throws URIError.
+    return null;
+  }
+  return `https://github.com/${owner}/${name}/blob/${sha}/${path}#L${line}`;
+}
+
+function SourceFrame({
+  repoUrl,
+  sha,
+  file,
+  line,
+}: {
+  repoUrl: string;
+  sha: string;
+  file: string;
+  line: number;
+}) {
+  const permalink = githubBlobUrl(repoUrl, sha, file, line);
+  return (
+    <div className="mb-4 min-w-0 overflow-hidden rounded-sm border border-hairline">
+      <div className="mono flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline px-3 py-2">
+        <span className="min-w-0 break-all text-ink">{file}</span>
+        <span className="text-ink-muted">L{line}</span>
+        <span className="text-ink-subtle">{sha.slice(0, 7)}</span>
+        {permalink ? (
+          <a
+            href={permalink}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-auto text-signal no-underline hover:underline"
+          >
+            View on GitHub
+          </a>
+        ) : null}
+      </div>
+      <div className="flex min-w-0 gap-3 bg-inset px-3 py-2">
+        <span aria-hidden="true" className="mono select-none text-ink-subtle">
+          {line}
+        </span>
+        <span className="min-w-0 text-ink-muted">
+          Source text is not available yet.
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function ChainEnd({ findingId, endId }: { findingId: string; endId: string }) {
   if (endId === findingId) {
     return <span className="text-ink">{endId}</span>;
@@ -200,6 +284,12 @@ export function FindingPage() {
       ) : null}
       <div className="case-file grid grid-cols-2 gap-4">
         <Panel label="Source" title="Source">
+          <SourceFrame
+            repoUrl={finding.repo_url}
+            sha={finding.sha}
+            file={finding.file}
+            line={finding.line}
+          />
           <dl className={DL}>
             <dt className="text-ink-subtle">Location</dt>
             <dd className="mono m-0 break-all">
