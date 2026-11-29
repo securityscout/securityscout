@@ -47,7 +47,7 @@ VENDORED_SKILL ?= $(CURDIR)/data/sast-triage.SKILL.md
 help:
 	@echo "Available targets:"
 	@echo "  bootstrap            — install toolchain (brew + pipx fallbacks + pip + skill)"
-	@echo "  bootstrap-venv       — create .venv (Python 3.10+)"
+	@echo "  bootstrap-venv       — create .venv (Python 3.11+)"
 	@echo "  bootstrap-brew       — brew install the toolchain (non-fatal if brew unreachable)"
 	@echo "  bootstrap-fallbacks  — report missing brew tools"
 	@echo "  bootstrap-pip        — install Python deps into .venv"
@@ -119,7 +119,7 @@ bootstrap-pip: bootstrap-venv
 
 .PHONY: lock
 lock:
-	@uv pip compile pyproject.toml --extra dev --python-version 3.10 \
+	@uv pip compile pyproject.toml --extra dev --python-version 3.12 \
 	  -o requirements-lock.txt
 
 .PHONY: skill

@@ -53,7 +53,7 @@ languages/frameworks.
 
 ```
 securityscout/
-├── pyproject.toml          # jsonschema + python-dotenv (Python 3.10+)
+├── pyproject.toml          # jsonschema + python-dotenv (Python 3.11+)
 ├── Makefile                # bootstrap | schema | verify | ingest | …
 ├── .env.example            # copy to .env and fill in
 ├── triage/                 # orchestrator code

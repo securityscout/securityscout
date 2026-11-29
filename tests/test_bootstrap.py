@@ -62,7 +62,7 @@ def test_make_lock_compiles_requirements_lock() -> None:
     assert "uv pip compile" in recipe
     assert "requirements-lock.txt" in recipe
     assert "--extra dev" in recipe
-    assert "--python-version 3.10" in recipe
+    assert "--python-version 3.12" in recipe
 
 
 def test_bootstrap_pip_installs_editable_dev() -> None:
