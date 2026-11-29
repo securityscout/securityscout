@@ -708,3 +708,117 @@ def test_run_events_no_longer_streams() -> None:
 
     assert "StreamingResponse" not in source
     assert "AsyncIterator" not in source
+
+
+def _new_engagement(client, name: str) -> str:
+    created = client.post("/engagements", json={"name": name, "org": "acme"})
+    assert created.status_code == 201
+    return created.json()["id"]
+
+
+def _insert_run(
+    db_path: Path, run_id: str, engagement_id: str, started_at: str | None = None
+) -> None:
+    with db.session(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO runs (
+              id, engagement_id, mode, playbook, repo, sha, status, started_at
+            ) VALUES (?, ?, 'triage', 'web-app.v1', 'acme/app', 'deadbeef', 'queued', ?)
+            """,
+            (run_id, engagement_id, started_at),
+        )
+
+
+def _insert_findings(db_path: Path, run_id: str | None, ids: list[str]) -> None:
+    with db.session(db_path) as conn:
+        conn.executemany(
+            "INSERT INTO findings "
+            "(id, repo_url, sha, rule_id, file, line, status, run_id) "
+            "VALUES (?, 'https://github.com/acme/app.git', 'deadbeef', "
+            "'rule.x', 'src/a.py', 1, 'queued', ?)",
+            [(finding_id, run_id) for finding_id in ids],
+        )
+
+
+def _listed_by_id(client) -> dict[str, dict]:
+    listed = client.get("/engagements")
+    assert listed.status_code == 200
+    return {item["id"]: item for item in listed.json()["engagements"]}
+
+
+def test_engagement_list_summary_empty(tmp_path: Path) -> None:
+    db_path = tmp_path / "api.db"
+    client = _client(db_path)
+    eng = _new_engagement(client, "empty")
+
+    item = _listed_by_id(client)[eng]
+    assert item["last_run"] is None
+    assert item["finding_count"] == 0
+
+
+def test_engagement_list_summary_last_run_is_latest_inserted(tmp_path: Path) -> None:
+    db_path = tmp_path / "api.db"
+    client = _client(db_path)
+    eng = _new_engagement(client, "acme-web")
+    # Ordering by id or by started_at DESC would both pick "zzA".
+    _insert_run(db_path, "zzA", eng, started_at="2026-09-08T00:00:00+00:00")
+    _insert_run(db_path, "aaB", eng, started_at=None)
+
+    last_run = _listed_by_id(client)[eng]["last_run"]
+    assert last_run["id"] == "aaB"
+    assert last_run["status"] == "queued"
+    assert last_run["started_at"] is None
+    assert set(last_run) == {"id", "status", "started_at"}
+
+
+def test_engagement_list_summary_counts_through_runs(tmp_path: Path) -> None:
+    db_path = tmp_path / "api.db"
+    client = _client(db_path)
+    eng_x = _new_engagement(client, "x")
+    eng_y = _new_engagement(client, "y")
+    _insert_run(db_path, "run_x", eng_x)
+    _insert_run(db_path, "run_y", eng_y)
+    _insert_findings(db_path, "run_x", ["fx1", "fx2"])
+    _insert_findings(db_path, "run_y", ["fy1"])
+    _insert_findings(db_path, None, ["f_csv"])
+    _insert_findings(db_path, "run_missing", ["f_orphan"])
+
+    listed = _listed_by_id(client)
+    assert listed[eng_x]["finding_count"] == 2
+    assert listed[eng_y]["finding_count"] == 1
+
+
+def test_engagement_list_summary_runs_without_findings_count_zero(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "api.db"
+    client = _client(db_path)
+    eng = _new_engagement(client, "idle")
+    _insert_run(db_path, "run_1", eng)
+    _insert_run(db_path, "run_2", eng)
+
+    item = _listed_by_id(client)[eng]
+    assert item["finding_count"] == 0
+    assert item["last_run"] is not None
+
+
+def test_engagement_list_summary_count_is_uncapped(tmp_path: Path) -> None:
+    db_path = tmp_path / "api.db"
+    client = _client(db_path)
+    eng = _new_engagement(client, "big")
+    _insert_run(db_path, "run_big", eng)
+    _insert_findings(db_path, "run_big", [f"f{i:04d}" for i in range(501)])
+
+    assert _listed_by_id(client)[eng]["finding_count"] == 501
+
+
+def test_engagement_summary_get_by_id_shape_unchanged(tmp_path: Path) -> None:
+    db_path = tmp_path / "api.db"
+    client = _client(db_path)
+    eng = _new_engagement(client, "acme-web")
+    _insert_run(db_path, "run_1", eng)
+
+    got = client.get(f"/engagements/{eng}")
+    assert got.status_code == 200
+    assert set(got.json()) == {"id", "name", "org", "policy_json", "created_at"}

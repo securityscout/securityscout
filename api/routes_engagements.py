@@ -41,11 +41,45 @@ def _engagement(row: Any) -> dict[str, Any]:
     }
 
 
+# One statement for the whole list. "Last run" is the highest runs.rowid:
+# API-created runs never set started_at and runs has no created_at, while
+# runs are never deleted or replaced, so rowid is insertion order. The count
+# is a correlated subquery because a LEFT JOIN ... GROUP BY with COUNT(*)
+# counts run rows for engagements whose runs have no findings.
+_LIST_SQL = """
+SELECT e.*,
+       lr.id         AS last_run_id,
+       lr.status     AS last_run_status,
+       lr.started_at AS last_run_started_at,
+       (SELECT COUNT(*) FROM findings f JOIN runs r ON r.id = f.run_id
+         WHERE r.engagement_id = e.id) AS finding_count
+FROM engagements e
+LEFT JOIN runs lr
+  ON lr.rowid = (SELECT MAX(rowid) FROM runs WHERE engagement_id = e.id)
+ORDER BY e.created_at
+"""
+
+
+def _engagement_item(row: Any) -> dict[str, Any]:
+    last_run = None
+    if row["last_run_id"] is not None:
+        last_run = {
+            "id": row["last_run_id"],
+            "status": row["last_run_status"],
+            "started_at": row["last_run_started_at"],
+        }
+    return {
+        **_engagement(row),
+        "last_run": last_run,
+        "finding_count": row["finding_count"],
+    }
+
+
 @router.get("/engagements")
 def list_engagements(request: Request) -> dict[str, list[dict[str, Any]]]:
     with db.session(request.app.state.db_path) as conn:
-        rows = conn.execute("SELECT * FROM engagements ORDER BY created_at").fetchall()
-    return {"engagements": [_engagement(r) for r in rows]}
+        rows = conn.execute(_LIST_SQL).fetchall()
+    return {"engagements": [_engagement_item(r) for r in rows]}
 
 
 @router.post("/engagements", status_code=201)
