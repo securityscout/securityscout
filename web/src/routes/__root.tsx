@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
@@ -48,6 +49,29 @@ function dialogItems(dialog: HTMLElement | null) {
     : [];
 }
 
+const OBJECTS_PER_KIND = 5;
+
+async function fetchPaletteObjects() {
+  const { engagements } = await apiRequest<{
+    engagements: { id: string; name: string; org: string }[];
+  }>('/engagements');
+  const { findings } = await apiRequest<{
+    findings: { id: string; rule_id: string; file: string; line: number }[];
+  }>('/findings');
+  const runs: { id: string; status: string; engId: string }[] = [];
+  for (const eng of engagements) {
+    try {
+      const res = await apiRequest<{ runs: { id: string; status: string }[] }>(
+        `/engagements/${eng.id}/runs`,
+      );
+      runs.push(...res.runs.map((run) => ({ ...run, engId: eng.id })));
+    } catch {
+      // One engagement's runs failing must not hide the other objects.
+    }
+  }
+  return { engagements, runs, findings };
+}
+
 async function killAllRuns(): Promise<ApiError[]> {
   const { engagements } = await apiRequest<{ engagements: { id: string }[] }>(
     '/engagements',
@@ -84,9 +108,60 @@ export function Shell() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
+  const query = paletteQuery.trim().toLowerCase();
   const destinations = NAV.filter((item) =>
-    item.label.toLowerCase().includes(paletteQuery.trim().toLowerCase()),
+    item.label.toLowerCase().includes(query),
   );
+
+  const objects = useQuery({
+    queryKey: ['palette-objects'],
+    queryFn: fetchPaletteObjects,
+    enabled: paletteOpen,
+    // The app default is Infinity; refetch on every open so new objects show.
+    staleTime: 0,
+  });
+  const matches = (...fields: string[]) =>
+    fields.some((field) => field.toLowerCase().includes(query));
+  const objectResults =
+    query === '' || !objects.data
+      ? []
+      : [
+          ...objects.data.engagements
+            .filter((eng) => matches(eng.id, eng.name, eng.org))
+            .slice(0, OBJECTS_PER_KIND)
+            .map((eng) => ({
+              key: `engagement:${eng.id}`,
+              kind: 'Engagement',
+              icon: icons.engagements,
+              label: `${eng.id} ${eng.name}`,
+              to: '/engagements/$engId',
+              params: { engId: eng.id },
+            })),
+          ...objects.data.runs
+            .filter((run) => matches(run.id))
+            .slice(0, OBJECTS_PER_KIND)
+            .map((run) => ({
+              key: `run:${run.id}`,
+              kind: 'Run',
+              icon: icons.runs,
+              label: `${run.id} ${run.status}`,
+              to: '/engagements/$engId/runs/$runId',
+              params: { engId: run.engId, runId: run.id },
+            })),
+          ...objects.data.findings
+            .filter((finding) =>
+              matches(finding.id, finding.rule_id, finding.file),
+            )
+            .slice(0, OBJECTS_PER_KIND)
+            .map((finding) => ({
+              key: `finding:${finding.id}`,
+              kind: 'Finding',
+              icon: icons.findings,
+              label: `${finding.id} ${finding.rule_id} ${finding.file}:${finding.line}`,
+              to: '/findings/$findingId',
+              params: { findingId: finding.id },
+            })),
+        ];
 
   function openPalette() {
     setPaletteQuery('');
@@ -276,9 +351,32 @@ export function Shell() {
                   </span>
                 </Link>
               ))}
-              {destinations.length === 0 ? (
+              {objectResults.map((item) => (
+                <Link
+                  key={item.key}
+                  to={item.to}
+                  params={item.params}
+                  onClick={closePalette}
+                  className='flex min-h-9 items-center gap-2.5 rounded-sm px-2.5 py-1 text-ink no-underline hover:bg-raised focus-visible:bg-raised'
+                >
+                  <span className='text-ink-subtle'>{item.icon}</span>
+                  <span className='min-w-0 flex-1 break-all'>{item.label}</span>
+                  <span aria-hidden='true' className='mono text-ink-subtle'>
+                    {item.kind}
+                  </span>
+                </Link>
+              ))}
+              {destinations.length === 0 && objectResults.length === 0 ? (
                 <p className='m-0 px-2.5 py-3 text-ink-muted'>
                   No matching destinations.
+                </p>
+              ) : null}
+              {query !== '' && objects.isPending ? (
+                <p className='m-0 px-2.5 py-2 text-ink-muted'>Loading…</p>
+              ) : null}
+              {query !== '' && objects.isError ? (
+                <p className='m-0 px-2.5 py-2 text-ink-muted'>
+                  {`Couldn't load engagements, runs, or findings. ${asApiError(objects.error).error}`}
                 </p>
               ) : null}
             </div>
