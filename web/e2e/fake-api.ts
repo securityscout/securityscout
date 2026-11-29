@@ -44,7 +44,7 @@ function finding(id: string, file: string, line: number, rule: string, status: s
  * error bodies use the `{error, detail}` envelope.
  */
 export class FakeApi {
-  engagements: Json[] = [{ id: 'eng_1', name: 'acme-web', org: 'acme' }];
+  engagements: Json[] = [{ id: 'eng_1', name: 'acme-web', org: 'acme', last_run: { id: 'run_1', status: 'queued', started_at: null }, finding_count: 2 }];
   findings = [
     finding('f1', 'src/a.py', 1, 'rule.x', 'needs_review'),
     finding('f2', 'src/b.py', 2, 'rule.y', 'done'),

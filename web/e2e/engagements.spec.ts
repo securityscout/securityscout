@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 test('lists engagements and opens one', async ({ page }) => {
   await page.goto('/');
   const table = page.getByRole('table');
-  await expect(table.getByRole('columnheader')).toHaveText(['ID', 'Name', 'Org', 'Env']);
+  await expect(table.getByRole('columnheader')).toHaveText(['ID', 'Name', 'Org', 'Last run', 'Findings']);
   await expect(table.getByRole('row', { name: /acme-web/ })).toBeVisible();
 
   await table.getByRole('link', { name: 'eng_1' }).click();

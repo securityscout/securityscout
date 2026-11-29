@@ -5,10 +5,20 @@ import { useState } from "react";
 
 import { apiRequest } from "../api";
 import { engagement } from "../fixtures";
-import { asApiError, Button, ErrorAlert, fieldLabel } from "../ui";
+import { asApiError, Badge, Button, ErrorAlert, fieldLabel, statusTone } from "../ui";
 import { rootRoute } from "./__root";
 
-type EngagementRow = { id: string; name: string; org: string };
+type LastRun = { id: string; status: string; started_at: string | null };
+
+// Only GET /engagements carries the summary fields; the fixture row and rows
+// added from a POST response have neither until the next list fetch.
+type EngagementRow = {
+  id: string;
+  name: string;
+  org: string;
+  last_run?: LastRun | null;
+  finding_count?: number;
+};
 
 type EngagementResponse = EngagementRow & {
   policy_json: Record<string, unknown>;
@@ -179,13 +189,14 @@ export function EngagementsPage() {
                 <th>ID</th>
                 <th>Name</th>
                 <th>Org</th>
-                <th>Env</th>
+                <th>Last run</th>
+                <th className="text-right">Findings</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-8 text-center text-ink-muted">
+                  <td colSpan={5} className="py-8 text-center text-ink-muted">
                     No GitHub token. Paste a fine-scoped PAT or run{" "}
                     <code className="text-ink">gh auth login</code>.
                   </td>
@@ -204,7 +215,33 @@ export function EngagementsPage() {
                     </td>
                     <td className="font-medium">{row.name}</td>
                     <td className="text-ink-muted">{row.org}</td>
-                    <td></td>
+                    <td>
+                      {row.last_run ? (
+                        <span className="inline-flex flex-wrap items-center gap-2">
+                          <Badge tone={statusTone(row.last_run.status)}>
+                            {row.last_run.status}
+                          </Badge>
+                          {/* Always underlined: it shares the cell with badge text, and
+                              signal on ink alone fails axe link-in-text-block. */}
+                          <Link
+                            to="/engagements/$engId/runs/$runId"
+                            params={{ engId: row.id, runId: row.last_run.id }}
+                            className="mono text-signal underline break-all"
+                          >
+                            {row.last_run.id}
+                          </Link>
+                        </span>
+                      ) : (
+                        <span className="text-ink-muted">
+                          {row.last_run === null ? "No runs" : "—"}
+                        </span>
+                      )}
+                    </td>
+                    <td className="mono tabular-nums text-right">
+                      {typeof row.finding_count === "number"
+                        ? String(row.finding_count)
+                        : "—"}
+                    </td>
                   </tr>
                 ))
               )}

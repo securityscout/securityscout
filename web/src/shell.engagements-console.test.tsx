@@ -39,7 +39,7 @@ test("heading is a level-1 Engagements with the page-title class, above the form
   expect(page?.querySelector("form")).not.toBeNull();
 });
 
-test("table headers are ID, Name, Org, Env and data rows carry an empty Env cell", async () => {
+test("table headers are ID, Name, Org, Last run, Findings and a row without a summary shows placeholders", async () => {
   fetchMock.mockReturnValueOnce(
     jsonResponse(200, {
       engagements: [{ id: "eng_1", name: "acme-web", org: "acme" }],
@@ -50,21 +50,22 @@ test("table headers are ID, Name, Org, Env and data rows carry an empty Env cell
   const headerRow = (await screen.findAllByRole("columnheader")).map(
     (cell) => cell.textContent,
   );
-  expect(headerRow).toEqual(["ID", "Name", "Org", "Env"]);
+  expect(headerRow).toEqual(["ID", "Name", "Org", "Last run", "Findings"]);
 
   const row = await screen.findByRole("row", { name: /acme-web/i });
   const cells = within(row).getAllByRole("cell");
-  expect(cells).toHaveLength(4);
-  expect(cells[3]).toHaveTextContent("");
+  expect(cells).toHaveLength(5);
+  expect(cells[3]).toHaveTextContent(/^—$/);
+  expect(cells[4]).toHaveTextContent(/^—$/);
 });
 
-test("empty state spans all four columns", async () => {
+test("empty state spans all five columns", async () => {
   fetchMock.mockReturnValueOnce(jsonResponse(200, { engagements: [] }));
   render(<App initialPath="/" />);
 
   const row = await screen.findByRole("row", { name: /No GitHub token/i });
   const cell = within(row).getByRole("cell");
-  expect(cell).toHaveAttribute("colspan", "4");
+  expect(cell).toHaveAttribute("colspan", "5");
 });
 
 test("Org, Repo URL and Add stay unchanged", async () => {
